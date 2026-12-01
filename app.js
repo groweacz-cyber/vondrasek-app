@@ -463,6 +463,8 @@ function renderDashboard() {
 
     ${isOwner ? renderDnesKostce() : ''}
 
+    ${isOwner ? renderUzaverkaKarta() : ''}
+
     ${isOwner ? renderTerminyKarta() : ''}
 
     ${isOwner ? renderBusinessKarta() : ''}
@@ -900,6 +902,7 @@ function renderPrehledProvozu() {
 // Při každé nové funkci přidej nahoru nový záznam: vyšší id, datum RRRR-MM-DD, jedna krátká věta.
 // ==========================================================
 const UPDATES = [
+  { id: 42, datum: '2026-12-01', text: 'Kompletní přehled: nová karta „Měsíční uzávěrka“ — za zvolený měsíc (výchozí minulý) příjmy k fakturaci, zisk a podklad pro odměny řidičů; tisk / PDF, CSV, výkaz Eon a export objížděk.' },
   { id: 41, datum: '2026-11-25', text: 'Kompletní přehled: nová karta „Kdo ještě nezapsal km" — za posledních 7 jízdních dnů PNS ukáže, komu chybí zápis a které dny, a tlačítkem „Připomenout" otevře WhatsApp s hotovou zprávou řidiči.' },
   { id: 40, datum: '2026-11-23', text: 'Řidička Eon vidí v profilu už jen aktuální měsíc: odjeté jízdy a výdělek za měsíc po dnech; součty za celé období jí zmizely.' },
   { id: 39, datum: '2026-11-23', text: 'Nápověda v menu: když najedeš myší na položku vlevo, ukáže se bublina, o čem stránka je a jak na ni.' },
@@ -4047,6 +4050,86 @@ function bindEon(ctx) {
 }
 
 // Tiskový výkaz Eonu za měsíc (majitel ho uloží do PDF v tiskovém dialogu prohlížeče)
+// 📦 Měsíční uzávěrka (jen majitel): za zvolený měsíc podklad pro odměny řidičů a pro fakturaci, tisk / PDF a CSV
+function uzaverkaMesic() {
+  if (window._uzaverkaMesic) return window._uzaverkaMesic;
+  const d = new Date();
+  return toISO(new Date(d.getFullYear(), d.getMonth() - 1, 1)).slice(0, 7);   // výchozí = minulý měsíc
+}
+function uzaverkaData(mesic) {
+  const [y, m] = mesic.split('-').map(Number), dnes = toISO(new Date());
+  const dny = prehledJizdniDny(mesic).filter(iso => iso >= PROVOZ_OD && iso <= dnes);
+  const ridici = state.ridici.map(r => {
+    const x = prehledRidic(r, mesic, dny);
+    return { jmeno: r.jmeno, pns: x.pnsDny, eon: x.eonDny, velka: x.jizdy, km: x.km + x.pnsKm, odmena: x.odmena, mzda: +r.mesicniMzda || 0,
+      hlaseni: (state.incidenty || []).filter(i => String(i.driverId) === String(r.id) && String(i.datum).startsWith(mesic)).length };
+  }).filter(x => x.pns || x.eon || x.velka || x.mzda || x.hlaseni);
+  const b = businessData(mesic, false);
+  const objizdky = vicenakladyObjizdekMesic(y, m - 1, new Date(y, m, 0).getDate()).sumVicenaklad;
+  const bezOdmeny = PNS_ROUTES.filter(r => !(+(state.pnsRouteConfig[r] || {}).odmenaRidiceZaDen > 0));
+  const fakturace = [['📰 PNS (trasy včetně objížděk)', b.radky[2].p], ['🚐 Eon', b.radky[3].p], ['🚚 Velká doprava CZ', b.radky[0].p], ['🌍 Velká doprava EU', b.radky[1].p]];
+  return { y, m, mesic, nazev: `${EON_MESICE[m - 1]} ${y}`, ridici, b, objizdky, bezOdmeny, fakturace, odmeny: ridici.reduce((s, x) => s + x.odmena, 0) };
+}
+function uzaverkaTabulka(u) {
+  return `<table class="data-table"><thead><tr><th>Řidič</th><th style="text-align:right">PNS dní</th><th style="text-align:right">Eon dní</th><th style="text-align:right">Velká jízd</th><th style="text-align:right">km</th><th style="text-align:right">Odměna za jízdy</th><th style="text-align:right">Měsíční mzda</th><th style="text-align:right">Hlášení</th></tr></thead><tbody>
+    ${u.ridici.map(x => `<tr><td><b>${escH(x.jmeno)}</b></td><td style="text-align:right">${x.pns || '—'}</td><td style="text-align:right">${x.eon || '—'}</td><td style="text-align:right">${x.velka || '—'}</td><td style="text-align:right">${x.km ? Math.round(x.km).toLocaleString('cs-CZ') : '—'}</td><td style="text-align:right"><b>${x.odmena ? kcFmt(Math.round(x.odmena)) : '—'}</b></td><td style="text-align:right">${x.mzda ? kcFmt(x.mzda) : '—'}</td><td style="text-align:right">${x.hlaseni || '—'}</td></tr>`).join('') || '<tr><td colspan="8">Za tento měsíc zatím nic.</td></tr>'}
+    <tr style="font-weight:700;"><td>CELKEM</td><td></td><td></td><td></td><td></td><td style="text-align:right">${kcFmt(Math.round(u.odmeny))}</td><td></td><td></td></tr></tbody></table>`;
+}
+function renderUzaverkaKarta() {
+  const u = uzaverkaData(uzaverkaMesic()), kc = (n) => kcFmt(Math.round(n));
+  return `
+    <div class="card-panel" style="margin-bottom:20px;" id="uzaverkaKarta">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
+        <h3 style="margin-bottom:0;">📦 Měsíční uzávěrka — ${u.nazev}</h3>
+        <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+          <select onchange="uzaverkaNastav(this.value)" style="max-width:180px;">${posledni12Mesicu().map(m => `<option value="${m.value}" ${m.value === u.mesic ? 'selected' : ''}>${m.label}</option>`).join('')}</select>
+          <button class="btn btn-primary btn-sm" onclick="tiskUzaverky()">🖨️ Tisk / PDF</button>
+          <button class="btn btn-ghost btn-sm" onclick="exportUzaverkyCSV()">📥 CSV</button>
+        </div>
+      </div>
+      <p class="csub">Podklad pro odměny řidičů a pro fakturaci. Čísla vycházejí z toho, co je v systému zapsané — před výplatou je zkontroluj.</p>
+      <div class="metrics" style="margin-bottom:12px;">
+        ${u.fakturace.filter(f => f[1] > 0).map(f => `<div class="metric"><div class="m-label">${f[0]}</div><div class="m-value">${kc(f[1])}</div><div class="m-delta neutral">k fakturaci / příjem</div></div>`).join('')}
+        <div class="metric"><div class="m-label">Zisk za měsíc</div><div class="m-value" style="color:${u.b.zisk >= 0 ? 'var(--green)' : 'var(--red)'};">${kc(u.b.zisk)}</div><div class="m-delta neutral">příjmy ${kc(u.b.prijmy)} − náklady ${kc(u.b.naklady)}</div></div>
+      </div>
+      ${u.bezOdmeny.length ? `<p style="font-size:12.5px; color:var(--amber); margin-bottom:6px;">⚠ Trasy bez nastavené odměny řidiče (jejich dny se do odměny nepočítají): ${u.bezOdmeny.join(', ')}</p>` : ''}
+      ${u.b.bezFinanci ? `<p style="font-size:12.5px; color:var(--amber); margin-bottom:6px;">⚠ ${u.b.bezFinanci}× jízda velké dopravy bez vyplněných financí.</p>` : ''}
+      ${uzaverkaTabulka(u)}
+      <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:12px;">
+        <button class="btn btn-ghost btn-sm" onclick="tiskEonMesic(${u.y}, ${u.m - 1})">🚐 Výkaz Eon pro plátce</button>
+        <button class="btn btn-ghost btn-sm" onclick="openExportObjizdekModal()">🛣️ Export objížděk${u.objizdky ? ` (${kc(u.objizdky)})` : ''}</button>
+      </div>
+    </div>`;
+}
+window.uzaverkaNastav = function (m) {
+  window._uzaverkaMesic = m;
+  const el = document.getElementById('uzaverkaKarta');
+  if (el) el.outerHTML = renderUzaverkaKarta();
+};
+window.exportUzaverkyCSV = function () {
+  const u = uzaverkaData(uzaverkaMesic());
+  const rows = [['Řidič', 'PNS dní', 'Eon dní', 'Velká jízd', 'km', 'Odměna za jízdy Kč', 'Měsíční mzda Kč', 'Hlášení'], ...u.ridici.map(x => [x.jmeno, x.pns, x.eon, x.velka, Math.round(x.km), Math.round(x.odmena), x.mzda || '', x.hlaseni])];
+  const csv = rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(';')).join('\n');
+  downloadFile(`uzaverka-${u.mesic}.csv`, 'text/csv;charset=utf-8;', String.fromCharCode(0xFEFF) + csv);
+};
+window.tiskUzaverky = function () {
+  const u = uzaverkaData(uzaverkaMesic()), kc = (n) => kcFmt(Math.round(n));
+  const html = `<!doctype html><html lang="cs"><head><meta charset="utf-8"><title>Uzávěrka ${u.nazev}</title><style>
+    @page { size: A4 landscape; margin: 12mm; } body { font-family: 'Segoe UI', Arial, sans-serif; color: #1b2233; font-size: 12px; margin: 0; }
+    h1 { font-size: 20px; color: #1f3a6e; border-bottom: 3px solid #1f3a6e; padding-bottom: 8px; } h2 { font-size: 13px; margin: 16px 0 6px; }
+    table { border-collapse: collapse; width: 100%; } th { background: #1f3a6e; color: #fff; text-align: left; padding: 5px 8px; font-size: 10.5px; } td { padding: 4px 8px; border-bottom: 1px solid #e3e7f0; }
+  </style></head><body><h1>Autodoprava Vondrášek, s.r.o. — měsíční uzávěrka ${u.nazev}</h1>
+    <h2>Příjmy a zisk</h2><table><tbody>${u.fakturace.map(f => `<tr><td>${f[0]}</td><td style="text-align:right">${kc(f[1])}</td></tr>`).join('')}<tr><td><b>Příjmy celkem</b></td><td style="text-align:right"><b>${kc(u.b.prijmy)}</b></td></tr><tr><td>Náklady (odhad)</td><td style="text-align:right">${kc(u.b.naklady)}</td></tr><tr><td><b>Zisk</b></td><td style="text-align:right"><b>${kc(u.b.zisk)}</b></td></tr></tbody></table>
+    <h2>Odměny řidičů (podklad)</h2>${uzaverkaTabulka(u)}
+    <p style="color:#667; font-size:10px;">Vytvořeno ${new Date().toLocaleDateString('cs-CZ')}. Interní dokument.</p></body></html>`;
+  const f = document.createElement('iframe');
+  f.style.cssText = 'position:fixed; right:0; bottom:0; width:0; height:0; border:0;';
+  document.body.appendChild(f);
+  const d = f.contentWindow.document;
+  d.open(); d.write(html); d.close();
+  setTimeout(() => { f.contentWindow.focus(); f.contentWindow.print(); setTimeout(() => f.remove(), 2000); }, 300);
+};
+
 function eonTiskHtml(year, month) {
   const dny = Object.keys(eonDnyMesice(year, month)).sort();
   const pocet = dny.length;
