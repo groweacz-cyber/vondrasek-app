@@ -79,7 +79,7 @@ async function aplikujHlaseniObjizdky(q, rel, data) {
   if (kmDen > 0 && km <= 0) {
     // km navíc = skutečně najeto − km trasy za den (jen když má trasa km za den nastavené, jinak by se celý den počítal jako objížďka)
     const planKm = +trasaRows[0].data.kmZaDen || 0;
-    if (planKm > 0) km = Math.max(0, kmDen - planKm);
+    if (planKm > 0) km = Math.max(0, Math.round(kmDen - planKm));
     else varovaniKm = 'Najeté km jsou uložené, ale trasa nemá u majitele nastavené km za den, takže se objížďka nepočítá.';
   }
   const denRows = await q(`SELECT data FROM vnd_records WHERE coll = 'malaDoprava' AND id = $1 AND deleted = false`, [datum]);

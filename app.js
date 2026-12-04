@@ -902,6 +902,7 @@ function renderPrehledProvozu() {
 // Při každé nové funkci přidej nahoru nový záznam: vyšší id, datum RRRR-MM-DD, jedna krátká věta.
 // ==========================================================
 const UPDATES = [
+  { id: 43, datum: '2026-12-04', text: 'Malá doprava PNS: u všech 15 tras jsou nastavené ceny, které Jarda fakturuje (Kč za km, nebo denní paušál), a km trasy za den. Příjmy, zisk a uzávěrka se tak počítají podle skutečných sazeb.' },
   { id: 42, datum: '2026-12-01', text: 'Kompletní přehled: nová karta „Měsíční uzávěrka“ — za zvolený měsíc (výchozí minulý) příjmy k fakturaci, zisk a podklad pro odměny řidičů; tisk / PDF, CSV, výkaz Eon a export objížděk.' },
   { id: 41, datum: '2026-11-25', text: 'Kompletní přehled: nová karta „Kdo ještě nezapsal km" — za posledních 7 jízdních dnů PNS ukáže, komu chybí zápis a které dny, a tlačítkem „Připomenout" otevře WhatsApp s hotovou zprávou řidiči.' },
   { id: 40, datum: '2026-11-23', text: 'Řidička Eon vidí v profilu už jen aktuální měsíc: odjeté jízdy a výdělek za měsíc po dnech; součty za celé období jí zmizely.' },
@@ -4644,7 +4645,7 @@ window.openTrasaDetail = function(route) {
 
     <div id="polaKm" class="form-cols-2" style="${cfg.cenovyModel==='pausal'?'display:none;':''}">
       <div class="form-row"><label>Cena za km (Kč)</label><input type="number" id="trasaCenaZaKm" step="0.1" min="0" value="${cfg.cenaZaKm||''}"></div>
-      <div class="form-row"><label>Počet km trasy (za den)</label><input type="number" id="trasaKmZaDen" step="1" min="0" value="${cfg.kmZaDen||''}"></div>
+      <div class="form-row"><label>Počet km trasy (za den)</label><input type="number" id="trasaKmZaDen" step="0.1" min="0" value="${cfg.kmZaDen||''}"></div>
     </div>
     <div id="poleParusal" class="form-row" style="${cfg.cenovyModel!=='pausal'?'display:none;':''}">
       <label>Denní paušál od klienta — příjem (Kč za den)</label>
