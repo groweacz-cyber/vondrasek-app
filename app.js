@@ -489,6 +489,8 @@ function renderDashboard() {
 
     ${isOwner ? renderPrehledProvozu() : ''}
 
+    ${isOwner ? renderPnsPrijmyTrasy(prehledMesic(), true) : ''}
+
     ${renderMapaKarta('vse')}
 
     ${isOwner || isDispecer ? renderDnesekMalaDoprava() : ''}
@@ -902,6 +904,7 @@ function renderPrehledProvozu() {
 // Při každé nové funkci přidej nahoru nový záznam: vyšší id, datum RRRR-MM-DD, jedna krátká věta.
 // ==========================================================
 const UPDATES = [
+  { id: 44, datum: '2026-12-04', text: 'Příjmy podle tras PNS: nová tabulka v Malé dopravě i v Kompletním přehledu — u každé trasy stálý řidič, cena (paušál nebo Kč/km × km), odjeté dny, příjem do dneška, plán k fakturaci za měsíc a zisk; plus Eon a celkem.' },
   { id: 43, datum: '2026-12-04', text: 'Malá doprava PNS: u všech 15 tras jsou nastavené ceny, které Jarda fakturuje (Kč za km, nebo denní paušál), a km trasy za den. Příjmy, zisk a uzávěrka se tak počítají podle skutečných sazeb.' },
   { id: 42, datum: '2026-12-01', text: 'Kompletní přehled: nová karta „Měsíční uzávěrka“ — za zvolený měsíc (výchozí minulý) příjmy k fakturaci, zisk a podklad pro odměny řidičů; tisk / PDF, CSV, výkaz Eon a export objížděk.' },
   { id: 41, datum: '2026-11-25', text: 'Kompletní přehled: nová karta „Kdo ještě nezapsal km" — za posledních 7 jízdních dnů PNS ukáže, komu chybí zápis a které dny, a tlačítkem „Připomenout" otevře WhatsApp s hotovou zprávou řidiči.' },
@@ -3829,6 +3832,42 @@ function pnsStatMesice(mesic, cutIso) {
   return out;
 }
 
+// 💶 Příjmy podle tras PNS: co Jarda fakturuje za jednotlivé trasy (cena trasy × odjeté dny), do dneška i plán celého měsíce
+function cenaTrasyText(cfg) {
+  const kc = (n) => Math.round(n).toLocaleString('cs-CZ') + ' Kč';
+  if (cfg.cenovyModel === 'pausal') return +cfg.pausalZaDen > 0 ? `paušál ${kc(+cfg.pausalZaDen)}/den` : '<span style="color:var(--amber);">⚠ bez ceny</span>';
+  if (!(+cfg.cenaZaKm > 0)) return '<span style="color:var(--amber);">⚠ bez ceny</span>';
+  const c = (+cfg.cenaZaKm).toLocaleString('cs-CZ'), km = (+cfg.kmZaDen || 0).toLocaleString('cs-CZ');
+  return `${c} Kč/km × ${km} km<div style="font-size:11px; color:var(--dim);">= ${kc(+cfg.cenaZaKm * (+cfg.kmZaDen || 0))}/den</div>`;
+}
+function renderPnsPrijmyTrasy(mesic, zDashboardu) {
+  const [y, m] = mesic.split('-').map(Number), dnes = toISO(new Date());
+  const vse = prehledJizdniDny(mesic).filter(iso => iso >= PROVOZ_OD);
+  const dosud = vse.filter(iso => iso <= dnes);
+  const kc = (n) => Math.round(n).toLocaleString('cs-CZ') + ' Kč';
+  const radky = PNS_ROUTES.map(route => ({ route, a: prehledTrasa(route, dosud), p: prehledTrasa(route, vse) }));
+  const s = radky.reduce((o, r) => ({ km: o.km + r.a.km, prijem: o.prijem + r.a.prijem, plan: o.plan + r.p.prijem, zisk: o.zisk + r.a.zisk }), { km: 0, prijem: 0, plan: 0, zisk: 0 });
+  const eonDnu = eonPocetDnuMesice(y, m - 1);
+  return `
+    <div class="card-panel" style="margin-bottom:20px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
+        <h3 style="margin-bottom:0;">💶 Příjmy podle tras PNS — ${EON_MESICE[m - 1]} ${y}</h3>
+        ${zDashboardu ? `<button class="btn btn-ghost btn-sm" onclick="document.querySelector('.nav-item[data-section=mala-doprava]').click()">Otevřít Malou dopravu</button>` : ''}
+      </div>
+      <p class="csub">Co Jarda fakturuje PNS za jednotlivé trasy: cena trasy × odjeté dny (včetně objížděk). „K fakturaci za měsíc" je plán celého měsíce. Klik na trasu otevře její nastavení.</p>
+      <div style="overflow-x:auto;"><table class="data-table"><thead><tr><th>Trasa</th><th>Stálý řidič</th><th>Cena</th><th style="text-align:right">Dní odjeto</th><th style="text-align:right">km</th><th style="text-align:right">Příjem do dneška</th><th style="text-align:right">K fakturaci za měsíc</th><th style="text-align:right">Zisk do dneška</th></tr></thead><tbody>
+        ${radky.map(r => `<tr style="cursor:pointer;" onclick="openTrasaDetail('${r.route}')" title="Otevřít nastavení trasy">
+          <td><b>${r.route}</b></td><td>${escH(r.a.cfg.stalyRidic || '—')}</td><td style="font-size:12.5px;">${cenaTrasyText(r.a.cfg)}</td>
+          <td style="text-align:right">${r.a.odjeto}${r.a.nejelo ? ` <span style="color:var(--red); font-size:11.5px;">(${r.a.nejelo}× nejelo)</span>` : ''}<div style="font-size:11px; color:var(--dim);">z ${r.p.odjeto + r.p.nejelo}</div></td>
+          <td style="text-align:right">${Math.round(r.a.km).toLocaleString('cs-CZ')}</td>
+          <td style="text-align:right"><b>${kc(r.a.prijem)}</b></td><td style="text-align:right">${kc(r.p.prijem)}</td>
+          <td style="text-align:right; color:${r.a.zisk >= 0 ? 'var(--green)' : 'var(--red)'};">${r.a.cfg.odmenaRidiceZaDen ? kc(r.a.zisk) : '<span style="color:var(--dim);" title="Chybí odměna řidiče u trasy">—</span>'}</td></tr>`).join('')}
+        <tr><td><b>20001+ (Eon)</b></td><td>${escH(eonRidiciJmena().join(', ') || '—')}</td><td style="font-size:12.5px;">paušál ${kc(EON_PRIJEM_ZA_DEN)}/den</td><td style="text-align:right">${eonDnu}</td><td style="text-align:right">—</td><td style="text-align:right"><b>${kc(eonDnu * EON_PRIJEM_ZA_DEN)}</b></td><td style="text-align:right">${kc(eonDnu * EON_PRIJEM_ZA_DEN)}</td><td style="text-align:right; color:var(--green);">${kc(eonDnu * (EON_PRIJEM_ZA_DEN - EON_KC_ZA_DEN))}</td></tr>
+        <tr style="font-weight:700;"><td>CELKEM</td><td></td><td></td><td></td><td style="text-align:right">${Math.round(s.km).toLocaleString('cs-CZ')}</td><td style="text-align:right">${kc(s.prijem + eonDnu * EON_PRIJEM_ZA_DEN)}</td><td style="text-align:right">${kc(s.plan + eonDnu * EON_PRIJEM_ZA_DEN)}</td><td></td></tr>
+      </tbody></table></div>
+    </div>`;
+}
+
 function renderMalaDoprava() {
   const now = new Date();
   const viewDate = new Date(now.getFullYear(), now.getMonth() + malaDopravaMonthOffset, 1);
@@ -3865,6 +3904,8 @@ function renderMalaDoprava() {
         }).join('')}
       </div>
     </div>
+
+    ${renderPnsPrijmyTrasy(mesicIso)}
 
     ${renderMapaKarta('pns')}
 
