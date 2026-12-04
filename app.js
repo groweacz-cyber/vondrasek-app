@@ -904,6 +904,7 @@ function renderPrehledProvozu() {
 // Při každé nové funkci přidej nahoru nový záznam: vyšší id, datum RRRR-MM-DD, jedna krátká věta.
 // ==========================================================
 const UPDATES = [
+  { id: 45, datum: '2026-12-04', text: 'Měsíční uzávěrka: u každého řidiče jsou teď trasy a příjem (co Jarda za něj fakturuje) a pod tabulkou řidičů je přehled příjmů po trasách PNS.' },
   { id: 44, datum: '2026-12-04', text: 'Příjmy podle tras PNS: nová tabulka v Malé dopravě i v Kompletním přehledu — u každé trasy stálý řidič, cena (paušál nebo Kč/km × km), odjeté dny, příjem do dneška, plán k fakturaci za měsíc a zisk; plus Eon a celkem.' },
   { id: 43, datum: '2026-12-04', text: 'Malá doprava PNS: u všech 15 tras jsou nastavené ceny, které Jarda fakturuje (Kč za km, nebo denní paušál), a km trasy za den. Příjmy, zisk a uzávěrka se tak počítají podle skutečných sazeb.' },
   { id: 42, datum: '2026-12-01', text: 'Kompletní přehled: nová karta „Měsíční uzávěrka“ — za zvolený měsíc (výchozí minulý) příjmy k fakturaci, zisk a podklad pro odměny řidičů; tisk / PDF, CSV, výkaz Eon a export objížděk.' },
@@ -3840,7 +3841,7 @@ function cenaTrasyText(cfg) {
   const c = (+cfg.cenaZaKm).toLocaleString('cs-CZ'), km = (+cfg.kmZaDen || 0).toLocaleString('cs-CZ');
   return `${c} Kč/km × ${km} km<div style="font-size:11px; color:var(--dim);">= ${kc(+cfg.cenaZaKm * (+cfg.kmZaDen || 0))}/den</div>`;
 }
-function renderPnsPrijmyTrasy(mesic, zDashboardu) {
+function renderPnsPrijmyTrasy(mesic, zDashboardu, vlozene) {
   const [y, m] = mesic.split('-').map(Number), dnes = toISO(new Date());
   const vse = prehledJizdniDny(mesic).filter(iso => iso >= PROVOZ_OD);
   const dosud = vse.filter(iso => iso <= dnes);
@@ -3848,8 +3849,9 @@ function renderPnsPrijmyTrasy(mesic, zDashboardu) {
   const radky = PNS_ROUTES.map(route => ({ route, a: prehledTrasa(route, dosud), p: prehledTrasa(route, vse) }));
   const s = radky.reduce((o, r) => ({ km: o.km + r.a.km, prijem: o.prijem + r.a.prijem, plan: o.plan + r.p.prijem, zisk: o.zisk + r.a.zisk }), { km: 0, prijem: 0, plan: 0, zisk: 0 });
   const eonDnu = eonPocetDnuMesice(y, m - 1);
+  const obal = vlozene ? '<div style="margin-top:22px;">' : '<div class="card-panel" style="margin-bottom:20px;">';
   return `
-    <div class="card-panel" style="margin-bottom:20px;">
+    ${obal}
       <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
         <h3 style="margin-bottom:0;">💶 Příjmy podle tras PNS — ${EON_MESICE[m - 1]} ${y}</h3>
         ${zDashboardu ? `<button class="btn btn-ghost btn-sm" onclick="document.querySelector('.nav-item[data-section=mala-doprava]').click()">Otevřít Malou dopravu</button>` : ''}
@@ -4103,7 +4105,18 @@ function uzaverkaData(mesic) {
   const dny = prehledJizdniDny(mesic).filter(iso => iso >= PROVOZ_OD && iso <= dnes);
   const ridici = state.ridici.map(r => {
     const x = prehledRidic(r, mesic, dny);
-    return { jmeno: r.jmeno, pns: x.pnsDny, eon: x.eonDny, velka: x.jizdy, km: x.km + x.pnsKm, odmena: x.odmena, mzda: +r.mesicniMzda || 0,
+    // co Jarda za tohoto řidiče fakturuje: ceny jeho tras za odjeté dny + Eon (250 Kč/den) + fakturace jeho jízd velké dopravy
+    const trasy = new Set();
+    let prijemPns = 0;
+    dny.forEach(iso => PNS_ROUTES.forEach(route => {
+      const eff = efektivniTrasaDen(route, iso);
+      if (eff.nejelo || eff.ridic !== r.jmeno) return;
+      const cfg = state.pnsRouteConfig[route] || {};
+      trasy.add(route);
+      prijemPns += cfg.cenovyModel === 'pausal' ? (+cfg.pausalZaDen || 0) : (((+cfg.kmZaDen || 0) + eff.objizdkaKm) * (+cfg.cenaZaKm || 0));
+    }));
+    const prijemVelka = state.jizdy.filter(j => String(j.driverId) === String(r.id) && String(j.datum || '').startsWith(mesic) && j.financni).reduce((s, j) => s + (+j.financni.fakturovano || 0), 0);
+    return { jmeno: r.jmeno, trasy: [...trasy], prijem: prijemPns + x.eonDny * EON_PRIJEM_ZA_DEN + prijemVelka, pns: x.pnsDny, eon: x.eonDny, velka: x.jizdy, km: x.km + x.pnsKm, odmena: x.odmena, mzda: +r.mesicniMzda || 0,
       hlaseni: (state.incidenty || []).filter(i => String(i.driverId) === String(r.id) && String(i.datum).startsWith(mesic)).length };
   }).filter(x => x.pns || x.eon || x.velka || x.mzda || x.hlaseni);
   const b = businessData(mesic, false);
@@ -4113,9 +4126,9 @@ function uzaverkaData(mesic) {
   return { y, m, mesic, nazev: `${EON_MESICE[m - 1]} ${y}`, ridici, b, objizdky, bezOdmeny, fakturace, odmeny: ridici.reduce((s, x) => s + x.odmena, 0) };
 }
 function uzaverkaTabulka(u) {
-  return `<table class="data-table"><thead><tr><th>Řidič</th><th style="text-align:right">PNS dní</th><th style="text-align:right">Eon dní</th><th style="text-align:right">Velká jízd</th><th style="text-align:right">km</th><th style="text-align:right">Odměna za jízdy</th><th style="text-align:right">Měsíční mzda</th><th style="text-align:right">Hlášení</th></tr></thead><tbody>
-    ${u.ridici.map(x => `<tr><td><b>${escH(x.jmeno)}</b></td><td style="text-align:right">${x.pns || '—'}</td><td style="text-align:right">${x.eon || '—'}</td><td style="text-align:right">${x.velka || '—'}</td><td style="text-align:right">${x.km ? Math.round(x.km).toLocaleString('cs-CZ') : '—'}</td><td style="text-align:right"><b>${x.odmena ? kcFmt(Math.round(x.odmena)) : '—'}</b></td><td style="text-align:right">${x.mzda ? kcFmt(x.mzda) : '—'}</td><td style="text-align:right">${x.hlaseni || '—'}</td></tr>`).join('') || '<tr><td colspan="8">Za tento měsíc zatím nic.</td></tr>'}
-    <tr style="font-weight:700;"><td>CELKEM</td><td></td><td></td><td></td><td></td><td style="text-align:right">${kcFmt(Math.round(u.odmeny))}</td><td></td><td></td></tr></tbody></table>`;
+  return `<table class="data-table"><thead><tr><th>Řidič</th><th>Trasy</th><th style="text-align:right">Příjem (fakturace)</th><th style="text-align:right">PNS dní</th><th style="text-align:right">Eon dní</th><th style="text-align:right">Velká jízd</th><th style="text-align:right">km</th><th style="text-align:right">Odměna za jízdy</th><th style="text-align:right">Měsíční mzda</th><th style="text-align:right">Hlášení</th></tr></thead><tbody>
+    ${u.ridici.map(x => `<tr><td><b>${escH(x.jmeno)}</b></td><td style="font-size:12.5px;">${x.trasy.join(', ') || '—'}</td><td style="text-align:right"><b>${x.prijem ? kcFmt(Math.round(x.prijem)) : '—'}</b></td><td style="text-align:right">${x.pns || '—'}</td><td style="text-align:right">${x.eon || '—'}</td><td style="text-align:right">${x.velka || '—'}</td><td style="text-align:right">${x.km ? Math.round(x.km).toLocaleString('cs-CZ') : '—'}</td><td style="text-align:right"><b>${x.odmena ? kcFmt(Math.round(x.odmena)) : '—'}</b></td><td style="text-align:right">${x.mzda ? kcFmt(x.mzda) : '—'}</td><td style="text-align:right">${x.hlaseni || '—'}</td></tr>`).join('') || '<tr><td colspan="10">Za tento měsíc zatím nic.</td></tr>'}
+    <tr style="font-weight:700;"><td>CELKEM</td><td></td><td style="text-align:right">${kcFmt(Math.round(u.ridici.reduce((s, x) => s + x.prijem, 0)))}</td><td></td><td></td><td></td><td></td><td style="text-align:right">${kcFmt(Math.round(u.odmeny))}</td><td></td><td></td></tr></tbody></table>`;
 }
 function renderUzaverkaKarta() {
   const u = uzaverkaData(uzaverkaMesic()), kc = (n) => kcFmt(Math.round(n));
@@ -4137,6 +4150,7 @@ function renderUzaverkaKarta() {
       ${u.bezOdmeny.length ? `<p style="font-size:12.5px; color:var(--amber); margin-bottom:6px;">⚠ Trasy bez nastavené odměny řidiče (jejich dny se do odměny nepočítají): ${u.bezOdmeny.join(', ')}</p>` : ''}
       ${u.b.bezFinanci ? `<p style="font-size:12.5px; color:var(--amber); margin-bottom:6px;">⚠ ${u.b.bezFinanci}× jízda velké dopravy bez vyplněných financí.</p>` : ''}
       ${uzaverkaTabulka(u)}
+      ${renderPnsPrijmyTrasy(u.mesic, false, true)}
       <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:12px;">
         <button class="btn btn-ghost btn-sm" onclick="tiskEonMesic(${u.y}, ${u.m - 1})">🚐 Výkaz Eon pro plátce</button>
         <button class="btn btn-ghost btn-sm" onclick="openExportObjizdekModal()">🛣️ Export objížděk${u.objizdky ? ` (${kc(u.objizdky)})` : ''}</button>
@@ -4150,7 +4164,7 @@ window.uzaverkaNastav = function (m) {
 };
 window.exportUzaverkyCSV = function () {
   const u = uzaverkaData(uzaverkaMesic());
-  const rows = [['Řidič', 'PNS dní', 'Eon dní', 'Velká jízd', 'km', 'Odměna za jízdy Kč', 'Měsíční mzda Kč', 'Hlášení'], ...u.ridici.map(x => [x.jmeno, x.pns, x.eon, x.velka, Math.round(x.km), Math.round(x.odmena), x.mzda || '', x.hlaseni])];
+  const rows = [['Řidič', 'Trasy', 'Příjem (fakturace) Kč', 'PNS dní', 'Eon dní', 'Velká jízd', 'km', 'Odměna za jízdy Kč', 'Měsíční mzda Kč', 'Hlášení'], ...u.ridici.map(x => [x.jmeno, x.trasy.join(' '), Math.round(x.prijem), x.pns, x.eon, x.velka, Math.round(x.km), Math.round(x.odmena), x.mzda || '', x.hlaseni])];
   const csv = rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(';')).join('\n');
   downloadFile(`uzaverka-${u.mesic}.csv`, 'text/csv;charset=utf-8;', String.fromCharCode(0xFEFF) + csv);
 };
