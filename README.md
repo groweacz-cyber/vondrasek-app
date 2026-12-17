@@ -27,7 +27,7 @@ Majitel vidí a spravuje **všechna** data, řidič vidí jen svoje jízdy a tan
 ## Jak to funguje
 
 - **Data jsou na serveru** (tabulka `vnd_records`: kolekce `jizdy`, `tankovani`, `vozidla`, `ridici`, `zakazky`,
-  `malaDoprava`, `pnsRouteConfig`, `hlaseniObjizdek`). Prohlížeč má jen pracovní kopii.
+  `malaDoprava`, `pnsRouteConfig`, `hlaseniObjizdek`, `eonDny`, `terminy`, `linky`, `incidenty`, `nepritomnosti`). Prohlížeč má jen pracovní kopii.
 - **Synchronizace** (`sync.js`): každá změna se hned odešle, nové změny od ostatních se stahují každých 15 s
   (a při návratu na kartu). Bez připojení se změny drží a odešlou po obnovení sítě. Při souběžné úpravě téhož
   záznamu vyhrává poslední zápis.
@@ -48,6 +48,11 @@ Majitel vidí a spravuje **všechna** data, řidič vidí jen svoje jízdy a tan
   trasu ověří podle toho, kde je vedený jako stálý řidič) a km se hned promítnou majiteli do Malé dopravy u daného
   dne a trasy (jen ta jedna výjimka, zbytek dne zůstane beze změny). Majitel hlášení vidí na dashboardu, klik na
   něj otevře ten den v Malé dopravě a označí hlášení za přečtené.
+- **Dovolená a nemoc** (menu majitele, kolekce `nepritomnosti`): volno řidiče se zapíše jednou (od–do, zástup pro
+  každou jeho trasu). Do kalendáře se nic nezapisuje — kdo který den jede, appka dopočítá (`efektivniTrasaDen`), ruční
+  výjimka dne má přednost a smazáním volna se vše vrátí. Řidič od serveru dostane jen vlastní volno a trasy, na kterých
+  zastupuje, a může na nich hlásit km. Důvod a poznámku vidí jen majitel.
+- **Novinky**: pole `UPDATES` v `app.js` (zvoneček u majitele); nejnovější záznam se majiteli ukazuje nahoře na hlavní stránce.
 - **Vícenáklady z objížděk k fakturaci**: v Malé dopravě je karta se souhrnem za zobrazený měsíc — po trasách km
   navíc (ne základní km trasy), cena za km a vícenáklad v Kč, s řádkem CELKEM a exportem do CSV
   (`objizdky-vicenaklady-RRRR-MM.csv`). Paušálové trasy nemají Kč/km, takže se u nich vícenáklad nepočítá (km se

@@ -11,7 +11,7 @@
 const STORAGE_KEY = 'vondrasek_app_v3';   // kopie dat v prohlížeči (v1/v2 = starší verze bez serveru)
 const SESSION_KEY = 'vondrasek_session_v3';
 
-const SYNC_POLE = ['jizdy', 'tankovani', 'vozidla', 'ridici', 'zakazky', 'hlaseniObjizdek', 'terminy', 'linky', 'incidenty'];   // seznamy záznamů s číselným id
+const SYNC_POLE = ['jizdy', 'tankovani', 'vozidla', 'ridici', 'zakazky', 'hlaseniObjizdek', 'terminy', 'linky', 'incidenty', 'nepritomnosti'];   // seznamy záznamů s číselným id
 const SYNC_MAPY = ['malaDoprava', 'pnsRouteConfig', 'eonDny'];             // záznamy podle klíče (datum / číslo trasy / měsíc Eonu)
 const SYNC_VSE = SYNC_POLE.concat(SYNC_MAPY);
 const RIDIC_SMI_PSAT = ['jizdy', 'tankovani', 'hlaseniObjizdek', 'eonDny', 'incidenty'];   // eonDny server pustí jen řidičce přiřazené k Eonu
@@ -21,7 +21,7 @@ const INTERVAL_STAHOVANI_MS = 15000;
 function novyPrazdnyStav() {
   return {
     role: null, driverName: null, driverId: null,
-    jizdy: [], tankovani: [], vozidla: [], ridici: [], zakazky: [], hlaseniObjizdek: [], terminy: [], linky: [], incidenty: [],
+    jizdy: [], tankovani: [], vozidla: [], ridici: [], zakazky: [], hlaseniObjizdek: [], terminy: [], linky: [], incidenty: [], nepritomnosti: [],
     malaDoprava: {}, pnsRouteConfig: {}, eonDny: {},
     lastVozidloPerDriver: {},          // jen na tomto zařízení (předvyplnění vozidla)
     posledniZaloha: null, posledniNotifikace: null,
@@ -47,7 +47,13 @@ function smazRelaci() { try { localStorage.removeItem(SESSION_KEY); } catch {} }
 function nactiKopii() {
   try {
     const c = JSON.parse(localStorage.getItem(STORAGE_KEY));
-    if (c && c.state) { sync.since = c.since || 0; sync.snapshot = c.snapshot || {}; return c.state; }
+    if (c && c.state) {
+      sync.since = c.since || 0; sync.snapshot = c.snapshot || {};
+      // kopie ze starší verze appky ještě nezná některou kolekci — stáhne se znovu od začátku, ať se její záznamy nepřeskočí.
+      // Její otisk se zahodí, aby chybějící pole v kopii nikdy nevypadalo jako smazané záznamy (a neposlalo se mazání).
+      SYNC_VSE.forEach(k => { if (c.state[k] === undefined) { delete sync.snapshot[k]; sync.since = 0; } });
+      return c.state;
+    }
   } catch {}
   return null;
 }
@@ -221,9 +227,10 @@ async function stahni() {
   let zmeneno = false;
   for (;;) {
     const odp = await api('/api/sync?since=' + since);
-    const stareMe = JSON.stringify([sync.me && sync.me.mojeTrasy, sync.me && sync.me.eonRidic]);
+    const otiskMe = (me) => JSON.stringify(me ? [me.mojeTrasy, me.eonRidic, me.volno, me.zastupy] : []);
+    const stareMe = otiskMe(sync.me);
     sync.me = odp.me;
-    if (JSON.stringify([odp.me && odp.me.mojeTrasy, odp.me && odp.me.eonRidic]) !== stareMe) zmeneno = true;   // trasy řidiče se dozvíme až ze serveru — přehled se musí překreslit i bez změny dat
+    if (otiskMe(odp.me) !== stareMe) zmeneno = true;   // trasy, volno a zástupy řidiče se dozvíme až ze serveru — přehled se musí překreslit i bez změny dat
     if (pouzijZaznamy(odp.records)) zmeneno = true;
     if (odp.more) { since = odp.seq; continue; }
     sync.since = odp.seq;

@@ -7,14 +7,41 @@ const { KOLEKCE, RIDIC_PISE, MAX_ZAZNAM, MAX_FOTKA, projekceProRidice, projekceP
 const STRANKA = 3000;
 const ODDELOVAC = '\u0000';
 
+async function jmenoRidice(q, driverId) {
+  const rows = await q(`SELECT data->>'jmeno' AS jmeno FROM vnd_records WHERE coll = 'ridici' AND id = $1 AND deleted = false`, [String(driverId)]);
+  return (rows[0] && rows[0].jmeno) || '';
+}
+
 // Pro řidiče: trasy PNS, kde je nastavený jako stálý řidič (podle jména) — jen seznam čísel tras,
 // žádné ceny ani náklady (ty zůstávají tajné pro majitele). Používá se jen k nabídce ve formuláři hlášení objížďky.
-async function zjistiMojeTrasy(q, rel) {
-  const ridRows = await q(`SELECT data->>'jmeno' AS jmeno FROM vnd_records WHERE coll = 'ridici' AND id = $1 AND deleted = false`, [String(rel.driverId)]);
-  const jmeno = ridRows[0] && ridRows[0].jmeno;
+async function zjistiMojeTrasy(q, jmeno) {
   if (!jmeno) return [];
   const rows = await q(`SELECT id FROM vnd_records WHERE coll = 'pnsRouteConfig' AND deleted = false AND data->>'stalyRidic' = $1 ORDER BY id`, [jmeno]);
   return rows.map(r => r.id);
+}
+
+// Vlastní volno řidiče a trasy, na kterých za někoho zastupuje (ze zapsaného volna i z ručních zástupů v kalendáři).
+// Posílají se jen termíny, čísla tras a jméno kolegy — nikdy důvod volna ani poznámka (zdravotní údaje vidí jen majitel).
+async function zjistiVolnoAZastupy(q, jmeno) {
+  const out = { volno: [], zastupy: [] };
+  if (!jmeno) return out;
+  const od = new Date(Date.now() - 400 * 86400000).toISOString().slice(0, 10);
+  const rows = await q(`SELECT coll, id, data FROM vnd_records WHERE deleted = false
+                        AND (coll = 'pnsRouteConfig' OR (coll = 'nepritomnosti' AND data->>'do' >= $1))`, [od]);
+  const staly = new Map(rows.filter(r => r.coll === 'pnsRouteConfig').map(r => [r.id, r.data.stalyRidic || '']));
+  rows.filter(r => r.coll === 'nepritomnosti').forEach(({ data: n }) => {
+    if (n.ridic === jmeno) { out.volno.push({ od: n.od, do: n.do }); return; }
+    Object.entries(n.zastupy || {}).forEach(([trasa, zastup]) => {
+      if (zastup === jmeno && staly.get(trasa) === n.ridic) out.zastupy.push({ trasa, od: n.od, do: n.do, za: n.ridic });
+    });
+  });
+  const rucne = await q(`SELECT r.id AS datum, v.key AS trasa FROM vnd_records r,
+                           jsonb_each(CASE WHEN jsonb_typeof(r.data->'vyjimky') = 'object' THEN r.data->'vyjimky' ELSE '{}'::jsonb END) v
+                         WHERE r.coll = 'malaDoprava' AND r.deleted = false AND r.id >= $1 AND v.value->>'ridic' = $2`, [od, jmeno]);
+  rucne.forEach(({ datum, trasa }) => {
+    if (staly.get(trasa) !== jmeno) out.zastupy.push({ trasa, od: datum, do: datum, za: staly.get(trasa) || '', rucne: true });
+  });
+  return out;
 }
 
 // Je řidič přiřazený k trase 20001+ (Eon)? (příznak "eon" u jeho záznamu nastavuje jen majitel)
@@ -48,14 +75,19 @@ async function ctiZmeny(req, res, q, rel) {
     data: rel.role === 'owner' ? r.data : rel.role === 'dispecer' ? projekceProDispecera(r.coll, r.data) : projekceProRidice(r.coll, r.data)
   }));
   const me = { role: rel.role, driverId: rel.driverId, mustChangePin: rel.mustChange };
-  if (rel.role === 'driver' || rel.role === 'dispecer') { me.mojeTrasy = await zjistiMojeTrasy(q, rel); me.eonRidic = jeEon; }
+  if (rel.role === 'driver' || rel.role === 'dispecer') {
+    const jmeno = await jmenoRidice(q, rel.driverId);
+    me.mojeTrasy = await zjistiMojeTrasy(q, jmeno); me.eonRidic = jeEon;
+    Object.assign(me, await zjistiVolnoAZastupy(q, jmeno));
+  }
   return res.status(200).json({ seq, more: dalsi, records, me });
 }
 
 // Když řidič nahlásí objížďku, km navíc se rovnou promítnou do daného dne v Malé dopravě — jen pro tu jednu
-// trasu, ostatní trasy a náklady toho dne zůstanou beze změny. Trasa se ověří podle jména řidiče u dané trasy
-// (stalyRidic), aby nešlo zapsat objížďku na cizí trasu. Vrací text varování, nebo null při úspěchu —
-// hlášení samotné se uloží vždy, i když se nepodaří ho promítnout (majitel ho pak zapíše ručně).
+// trasu, ostatní trasy a náklady toho dne zůstanou beze změny. Trasa se ověří podle jména řidiče: musí být
+// stálý řidič trasy, nebo na ní ten den zastupovat (volno stálého řidiče, nebo ruční zástup v kalendáři), aby nešlo
+// zapsat objížďku na cizí trasu. Vrací text varování, nebo null při úspěchu — hlášení samotné se uloží vždy,
+// i když se nepodaří ho promítnout (majitel ho pak zapíše ručně).
 async function aplikujHlaseniObjizdky(q, rel, data) {
   let km = +data.km || 0;
   const datum = String(data.datum || '');
@@ -69,12 +101,23 @@ async function aplikujHlaseniObjizdky(q, rel, data) {
   // Komu hlášení patří — řidič hlásí za sebe, vedoucí dopravy (dispecer) může hlásit i za jiného řidiče,
   // takže se trasa ověřuje podle CÍLOVÉHO řidiče (data.driverId), ne podle toho, kdo je přihlášený.
   const cilovyDriverId = String(data.driverId || rel.driverId);
-  const ridRows = await q(`SELECT data->>'jmeno' AS jmeno FROM vnd_records WHERE coll = 'ridici' AND id = $1 AND deleted = false`, [cilovyDriverId]);
-  const jmeno = ridRows[0] && ridRows[0].jmeno;
+  const jmeno = await jmenoRidice(q, cilovyDriverId);
   const trasaRows = await q(`SELECT data FROM vnd_records WHERE coll = 'pnsRouteConfig' AND id = $1 AND deleted = false`, [trasa]);
-  if (!jmeno || !trasaRows.length || trasaRows[0].data.stalyRidic !== jmeno) {
-    return 'Hlášení je uložené, ale tahle trasa u tebe není vedená jako stálá — majitel ho musí do Malé dopravy zapsat ručně.';
+  const staly = (trasaRows.length && trasaRows[0].data.stalyRidic) || '';
+  const denRows = await q(`SELECT data FROM vnd_records WHERE coll = 'malaDoprava' AND id = $1 AND deleted = false`, [datum]);
+  const den = denRows.length ? denRows[0].data : { vyjimky: {}, nakladyRidic: 0, nakladyAuto: 0, nakladyOstatni: 0 };
+  const puvodniVyjimka = (den.vyjimky || {})[trasa] || {};
+  // volno stálého řidiče v ten den a zástup, kterého majitel na tuhle trasu zapsal
+  const volnoStaleho = staly ? await q(`SELECT data->'zastupy'->>($3::text) AS zastup FROM vnd_records WHERE coll = 'nepritomnosti' AND deleted = false
+                                         AND data->>'ridic' = $1 AND data->>'od' <= $2 AND data->>'do' >= $2 LIMIT 1`, [staly, datum, trasa]) : [];
+  const zastupZVolna = volnoStaleho.length ? (volnoStaleho[0].zastup || '') : '';
+  const jeStaly = !!jmeno && staly === jmeno;
+  const jeZastup = !jeStaly && !!jmeno && !!trasaRows.length && (puvodniVyjimka.ridic === jmeno || (!puvodniVyjimka.ridic && zastupZVolna === jmeno));
+  if (!jmeno || !trasaRows.length || (!jeStaly && !jeZastup)) {
+    return 'Hlášení je uložené, ale tahle trasa u tebe není vedená jako stálá ani jako zástup — majitel ho musí do Malé dopravy zapsat ručně.';
   }
+  // Kdo trasu podle hlášení skutečně jel: zástup, nebo stálý řidič, který má volno a žádný zástup zapsaný není
+  const jelRidic = puvodniVyjimka.ridic || (jeZastup || (volnoStaleho.length && !zastupZVolna) ? jmeno : '');
   let varovaniKm = null;
   if (kmDen > 0 && km <= 0) {
     // km navíc = skutečně najeto − km trasy za den (jen když má trasa km za den nastavené, jinak by se celý den počítal jako objížďka)
@@ -82,10 +125,7 @@ async function aplikujHlaseniObjizdky(q, rel, data) {
     if (planKm > 0) km = Math.max(0, Math.round(kmDen - planKm));
     else varovaniKm = 'Najeté km jsou uložené, ale trasa nemá u majitele nastavené km za den, takže se objížďka nepočítá.';
   }
-  const denRows = await q(`SELECT data FROM vnd_records WHERE coll = 'malaDoprava' AND id = $1 AND deleted = false`, [datum]);
-  const den = denRows.length ? denRows[0].data : { vyjimky: {}, nakladyRidic: 0, nakladyAuto: 0, nakladyOstatni: 0 };
-  const puvodniVyjimka = (den.vyjimky || {})[trasa] || {};
-  const novyDen = { ...den, vyjimky: { ...(den.vyjimky || {}), [trasa]: { ridic: puvodniVyjimka.ridic || '', objizdkaKm: km, nejelo: puvodniVyjimka.nejelo || false,
+  const novyDen = { ...den, vyjimky: { ...(den.vyjimky || {}), [trasa]: { ridic: jelRidic, objizdkaKm: km, nejelo: puvodniVyjimka.nejelo || false,
       ...(kmDen > 0 ? { kmSkutecne: kmDen, tachOd, tachDo, vozidlo: String(data.vozidlo || '').slice(0, 20) } : {}) } } };
   await q(`INSERT INTO vnd_records (coll, id, data, deleted, seq, updated_by) VALUES ('malaDoprava', $1, $2::jsonb, false, nextval('vnd_rev'), $3)
            ON CONFLICT (coll, id) DO UPDATE SET data = EXCLUDED.data, deleted = false, seq = nextval('vnd_rev'), updated_by = EXCLUDED.updated_by, updated_at = now()`,

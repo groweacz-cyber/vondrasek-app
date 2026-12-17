@@ -113,12 +113,28 @@ function denniVyjimky(iso) {
   return {};
 }
 
-// Pro danou trasu a den vrátí efektivní údaje (výchozí ze stálé konfigurace, případně přepsané výjimkou)
+// ---------- NEPŘÍTOMNOSTI (dovolená, nemoc) a zástupy — kolekce `nepritomnosti`, zapisuje jen majitel ----------
+// { id, ridic: 'Jméno', od, do, duvod: 'dovolena'|'nemoc'|'jine', zastupy: { '20043': 'Jméno zástupu' }, poznamka }
+// Do kalendáře se nic nezapisuje: kdo ten den jede, se dopočítá tady, takže smazání nebo zkrácení volna vrátí vše zpět.
+function nepritomnost(jmeno, iso) {
+  return jmeno ? (state.nepritomnosti || []).find(n => n.ridic === jmeno && n.od <= iso && iso <= n.do) : undefined;
+}
+// Kdo trasu ten den jede podle pravidel: stálý řidič, za nepřítomného zapsaný zástup ('' = nikdo)
+function ridicTrasyDen(route, iso) {
+  const staly = (state.pnsRouteConfig[route] || {}).stalyRidic || '';
+  const n = nepritomnost(staly, iso);
+  if (!n) return { ridic: staly, zastupZa: '' };
+  const z = (n.zastupy || {})[route] || '';
+  return { ridic: z && !nepritomnost(z, iso) ? z : '', zastupZa: staly };
+}
+
+// Pro danou trasu a den vrátí efektivní údaje (výchozí ze stálé konfigurace a volna, případně přepsané výjimkou)
 function efektivniTrasaDen(route, iso) {
-  const cfg = state.pnsRouteConfig[route] || { cenovyModel:'km', cenaZaKm:0, kmZaDen:0, pausalZaDen:0, stalyRidic:'', odhadNakladuZaDen:0 };
   const vyjimka = denniVyjimky(iso)[route];
+  const kdo = (vyjimka && vyjimka.ridic) ? { ridic: vyjimka.ridic, zastupZa: '' } : ridicTrasyDen(route, iso);   // ruční zástup z kalendáře má přednost
   return {
-    ridic: (vyjimka && vyjimka.ridic) ? vyjimka.ridic : (cfg.stalyRidic || ''),
+    ridic: kdo.ridic,
+    zastupZa: kdo.zastupZa,      // jméno nepřítomného stálého řidiče, pokud ten den platí jeho volno
     objizdkaKm: (vyjimka && vyjimka.objizdkaKm) ? +vyjimka.objizdkaKm : 0,
     nejelo: !!(vyjimka && vyjimka.nejelo),
     maVyjimku: !!vyjimka,
@@ -281,6 +297,7 @@ function renderSection(name) {
   content.innerHTML = (SECTIONS[name] || SECTIONS.dashboard).render();
   if (SECTIONS[name]?.after) SECTIONS[name].after();
   aktualizujTerminyBadge();
+  aktualizujVolnoBadge();
 }
 // Název aktuálně zvýrazněné sekce v menu — pro znovu-vykreslení po akci v modalu (modal sám neví, odkud byl otevřený)
 function aktualniSekceNazev(vychozi) {
@@ -299,6 +316,7 @@ const SECTIONS = {
   'velka-eu':   { title: 'Velká doprava EU (zahraničí)', render: () => renderVelkaDoprava('eu'), after: () => bindVelkaDoprava('eu') },
   'mala-doprava': { title: 'Malá doprava (PNS)', render: renderMalaDoprava, after: bindMalaDoprava },
   terminy:      { title: 'Hlídač termínů', render: renderTerminy },
+  volno:        { title: 'Dovolená a nemoc', render: renderVolno },
   web:          { title: 'Web', render: () => cs('Fáze 1','🌐','Web','Sledování výkonu webu, návštěvnosti a získaných poptávek.',['Návštěvnost','Odeslané poptávky','Konverzní míra','Zdroj návštěvníků']) },
   google:       { title: 'Google', render: () => cs('Fáze 1','🔍','Google','Přehled Google Business Profile, Ads kampaní a Search Console.',['Zobrazení v mapách','Recenze','Google Ads výkon','Search Console pozice']) },
   seznam:       { title: 'Seznam / Sklik', render: () => cs('Fáze 1','📍','Seznam / Sklik','Přehled Firmy.cz, Mapy.cz a Sklik kampaní.',['Zobrazení na Firmy.cz','Kliknutí z map','Sklik výkon','Rozpočet a náklady']) },
@@ -343,6 +361,7 @@ function renderDnesKostce() {
   const uspornost = state.vozidla.map(v => ({ v, s: vozidloStatistika(v, mesic).skutecnaSpotreba })).filter(x => x.s > 0).sort((a, b) => a.s - b.s)[0];
   const jede = isDrivingDay(iso);
   const tras = PNS_ROUTES.filter(r => !efektivniTrasaDen(r, iso).nejelo).length;
+  const volnoDnes = (state.nepritomnosti || []).filter(n => n.od <= iso && iso <= n.do);
   const termin = (state.terminy || []).map(t => ({ t, ...terminStav(t) })).filter(x => x.due).sort((a, b) => a.dny - b.dny)[0];
   const milnik = (Math.floor(kmCelkem / 10000) + 1) * 10000, predchozi = milnik - 10000;
   const procento = Math.min(100, Math.max(0, (kmCelkem - predchozi) / 10000 * 100));
@@ -359,6 +378,7 @@ function renderDnesKostce() {
         ${chip('🚚', `Tento měsíc najeto <b style="font-size:17px;">${Math.round(kmMesic).toLocaleString('cs-CZ')} km</b>${litryMesic ? `<br>natankováno ${Math.round(litryMesic).toLocaleString('cs-CZ')} l` : ''}`)}
         ${top ? chip('🏆', `Řidič měsíce: <b>${escH(topJmeno)}</b><br>${Math.round(top[1]).toLocaleString('cs-CZ')} km`) : ''}
         ${uspornost ? chip('🌿', `Nejúspornější auto: <b>${escH(uspornost.v.spz)}</b><br>${uspornost.s.toFixed(1)} l/100 km`) : ''}
+        ${volnoDnes.length ? chip('🌴', `Dnes má volno:<br><b>${volnoDnes.map(n => escH(n.ridic)).join(', ')}</b>`) : ''}
         ${termin ? chip('⏰', `Nejbližší termín:<br><b>${escH(termin.t.nazev)}</b><br>${termin.dny < 0 ? `po termínu o ${-termin.dny} dní` : termin.dny === 0 ? 'dnes' : `za ${termin.dny} dní`}`) : ''}
       </div>
       <div style="margin-top:14px; font-size:12.5px; color:var(--muted);">🌍 Celkem zapsáno <b style="color:var(--white);">${Math.round(kmCelkem).toLocaleString('cs-CZ')} km</b> — to je ${kolemZeme.toFixed(2).replace('.', ',')}× kolem Země. Do milníku ${milnik.toLocaleString('cs-CZ')} km zbývá ${Math.round(milnik - kmCelkem).toLocaleString('cs-CZ')} km.</div>
@@ -418,7 +438,7 @@ function renderChybejiciZapisy() {
       <h3>📝 Kdo ještě nezapsal km</h3>
       <p class="csub">Posledních ${dny.length} jízdních dnů PNS (bez dneška): zapsáno <b style="color:var(--white);">${zapsano} z ${ocekavano}</b> (${pct} %). Tlačítko „Připomenout" otevře WhatsApp s hotovou zprávou — odešleš ji sám.</p>
       <div style="height:8px; border-radius:99px; background:rgba(255,255,255,0.1); overflow:hidden; margin-bottom:12px;"><div style="width:${pct}%; height:100%; background:linear-gradient(90deg,#f59e0b,#10b981);"></div></div>
-      ${seznam.length ? `<table class="data-table"><thead><tr><th>Řidič</th><th style="text-align:right">Chybí dnů</th><th>Které dny</th><th></th></tr></thead><tbody>${radky}</tbody></table>` : '<div class="empty-state"><div class="empty-ic">🎉</div>Všichni mají zapsáno. Paráda!</div>'}
+      ${seznam.length ? `<div style="overflow-x:auto;"><table class="data-table"><thead><tr><th>Řidič</th><th style="text-align:right">Chybí dnů</th><th>Které dny</th><th></th></tr></thead><tbody>${radky}</tbody></table></div>` : '<div class="empty-state"><div class="empty-ic">🎉</div>Všichni mají zapsáno. Paráda!</div>'}
     </div>`;
 }
 
@@ -438,6 +458,8 @@ function renderDashboard() {
   const maxKm = Math.max(...grafData.map(d => d.km), 1);
 
   return `
+    ${isOwner ? renderNovinkaKarta() : ''}
+
     <div class="page-head">
       <div>
         <h1>Vítej${isOwner ? ', Jardo' : ', ' + (state.driverName||'')}</h1>
@@ -446,7 +468,7 @@ function renderDashboard() {
       <div class="page-actions">
         <button class="btn btn-ghost btn-sm" id="btnDashAddJizda">+ Jízda</button>
         <button class="btn btn-ghost btn-sm" id="btnDashAddTank">+ Tankování</button>
-        ${!isOwner && !(eonRidic && !mojeTrasy.length && !isDispecer) ? `<button class="btn btn-ghost btn-sm" id="btnDashAddObjizdka">📣 Km / objížďka</button>` : ''}
+        ${!isOwner && !(eonRidic && !mojeTrasy.length && !isDispecer && !((sync.me && sync.me.zastupy) || []).length) ? `<button class="btn btn-ghost btn-sm" id="btnDashAddObjizdka">📣 Km / objížďka</button>` : ''}
         ${isDispecer ? `
         <button class="btn btn-primary btn-sm" id="btnDashAddJizdaZaRidice">🚚 Jízda za řidiče</button>
         <button class="btn btn-primary btn-sm" id="btnDashAddTankZaRidice">⛽ Tankování za řidiče</button>
@@ -462,6 +484,10 @@ function renderDashboard() {
     </div>` : ''}
 
     ${isOwner ? renderDnesKostce() : ''}
+
+    ${isOwner ? renderVolnoKarta() : ''}
+
+    ${!isOwner ? renderMojeVolnoKarta() : ''}
 
     ${isOwner ? renderUzaverkaKarta() : ''}
 
@@ -605,11 +631,11 @@ function pnsDnyMesice(k, fid) {
     });
     return { dny: d, jizdy: j };
   }
-  // řidič a vedoucí dopravy: jen vlastní trasa, odhad podle plánu (zástupy a výjimky nezná)
-  const trasy = (sync.me && sync.me.mojeTrasy) || [];
+  // řidič a vedoucí dopravy: vlastní trasa a zástupy, mínus volno (objížďky a nejetí neznají)
   if (fid && fid !== String(state.driverId)) return null;
   if (state.role === 'dispecer' && !fid) return null;
-  return trasy.length ? { dny: dny.length, jizdy: dny.length * trasy.length } : { dny: 0, jizdy: 0 };
+  const pocty = dny.map(iso => mojeTrasyDen(iso).length);
+  return { dny: pocty.filter(Boolean).length, jizdy: pocty.reduce((a, b) => a + b, 0) };
 }
 
 // Mapa 'RRRR-MM' -> { cz, eu, km, eon } pro viditelné jízdy (a dny Eonu), volitelně jen jeden řidič
@@ -737,16 +763,20 @@ function jizdyVirtualni(typ, mesicFiltr) {
         const eff = efektivniTrasaDen(route, iso), cfg = state.pnsRouteConfig[route] || {};
         if (eff.nejelo) return;
         const r = state.ridici.find(x => x.jmeno === eff.ridic);
-        const pozn = [eff.objizdkaKm ? `objížďka +${eff.objizdkaKm} km` : '', eff.ridic && cfg.stalyRidic && eff.ridic !== cfg.stalyRidic ? `zástup za ${cfg.stalyRidic}` : ''].filter(Boolean).join(', ');
+        const pozn = [eff.objizdkaKm ? `objížďka +${eff.objizdkaKm} km` : '', eff.ridic && cfg.stalyRidic && eff.ridic !== cfg.stalyRidic ? `zástup za ${cfg.stalyRidic}` : '', !eff.ridic && eff.zastupZa ? `${eff.zastupZa} má volno, bez zástupu` : ''].filter(Boolean).join(', ');
         rows.push({ datum: iso, ridic: eff.ridic || '— bez řidiče', vozidlo: vozidloRidice(r && r.id), trasa: 'PNS ' + route, km: (+cfg.kmZaDen || 0) + eff.objizdkaKm || '', pozn });
       }));
     } else if (state.role === 'driver') {
-      const trasy = (sync.me && sync.me.mojeTrasy) || [];
-      dny.forEach(iso => trasy.forEach(route => {
-        const h = state.hlaseniObjizdek.filter(x => x.datum === iso && String(x.trasa) === String(route) && String(x.driverId) === String(state.driverId)).sort((a, b) => b.id - a.id)[0];
-        const pozn = h ? ((h.kmDen ? `tachometr ${h.tachOd} → ${h.tachDo}` : '') + (+h.km > 0 ? ` +${h.km} km objížďka` : '') + (sync.snapshot.hlaseniObjizdek && sync.snapshot.hlaseniObjizdek[String(h.id)] ? ' · ✓ uloženo' : ' · ⏳ odesílá se')).trim() : 'nezapsáno';
-        rows.push({ datum: iso, ridic: state.driverName, vozidlo: vozidloRidice(state.driverId), trasa: 'PNS ' + route, km: h && h.kmDen ? h.kmDen : '', pozn });
-      }));
+      dny.forEach(iso => {
+        const moje = new Set(mojeTrasyDen(iso));   // vlastní trasy (mimo volno) a zástupy, plus cokoli, co ten den sám nahlásil
+        state.hlaseniObjizdek.filter(x => x.datum === iso && String(x.driverId) === String(state.driverId)).forEach(x => moje.add(String(x.trasa)));
+        moje.forEach(route => {
+          const h = state.hlaseniObjizdek.filter(x => x.datum === iso && String(x.trasa) === String(route) && String(x.driverId) === String(state.driverId)).sort((a, b) => b.id - a.id)[0];
+          const z = zastupPro(route, iso);
+          const pozn = (h ? ((h.kmDen ? `tachometr ${h.tachOd} → ${h.tachDo}` : '') + (+h.km > 0 ? ` +${h.km} km objížďka` : '') + (sync.snapshot.hlaseniObjizdek && sync.snapshot.hlaseniObjizdek[String(h.id)] ? ' · ✓ uloženo' : ' · ⏳ odesílá se')).trim() : 'nezapsáno') + (z && z.za ? ` · zástup za ${z.za}` : '');
+          rows.push({ datum: iso, ridic: state.driverName, vozidlo: vozidloRidice(state.driverId), trasa: 'PNS ' + route, km: h && h.kmDen ? h.kmDen : '', pozn });
+        });
+      });
     }
   }
   return rows.sort((a, b) => b.datum.localeCompare(a.datum) || a.trasa.localeCompare(b.trasa));
@@ -900,10 +930,12 @@ function renderPrehledProvozu() {
 }
 
 // ==========================================================
-// NOVINKY V SYSTÉMU (zvoneček v horní liště majitele)
+// NOVINKY V SYSTÉMU (zvoneček v horní liště majitele + karta nahoře na hlavní stránce)
 // Při každé nové funkci přidej nahoru nový záznam: vyšší id, datum RRRR-MM-DD, jedna krátká věta.
+// Nejnovější záznam se ukazuje majiteli nahoře na hlavní stránce; volitelné `sekce` k němu přidá tlačítko „Vyzkoušet".
 // ==========================================================
 const UPDATES = [
+  { id: 46, datum: '2026-12-17', sekce: 'volno', text: '🌴 Dovolená a nemoc: volno řidiče a zástup zapíšeš jednou za celé období a appka zástup sama dosadí do přehledu dne, kalendáře i uzávěrky; zástup to vidí v mobilu. A poslední novinku teď najdeš vždy tady nahoře.' },
   { id: 45, datum: '2026-12-04', text: 'Měsíční uzávěrka: u každého řidiče jsou teď trasy a příjem (co Jarda za něj fakturuje) a pod tabulkou řidičů je přehled příjmů po trasách PNS.' },
   { id: 44, datum: '2026-12-04', text: 'Příjmy podle tras PNS: nová tabulka v Malé dopravě i v Kompletním přehledu — u každé trasy stálý řidič, cena (paušál nebo Kč/km × km), odjeté dny, příjem do dneška, plán k fakturaci za měsíc a zisk; plus Eon a celkem.' },
   { id: 43, datum: '2026-12-04', text: 'Malá doprava PNS: u všech 15 tras jsou nastavené ceny, které Jarda fakturuje (Kč za km, nebo denní paušál), a km trasy za den. Příjmy, zisk a uzávěrka se tak počítají podle skutečných sazeb.' },
@@ -950,6 +982,25 @@ const UPDATES = [
   { id: 2, datum: '2026-10-21', text: 'Řidiči: skutečná jména a telefony, nové trasy 20013 a 20018.' },
   { id: 1, datum: '2026-10-20', text: 'Ostrý provoz: jízdy, tankování, vozidla, řidiči, zakázky a malá doprava na společném serveru, přihlášení PINem.' }
 ];
+// Nejnovější novinka nahoře na hlavní stránce majitele, ať ji nepřehlédne (starší jsou ve zvonečku)
+function renderNovinkaKarta() {
+  const u = UPDATES.reduce((a, b) => (b.id > a.id ? b : a));
+  return `
+    <div class="card-panel" id="novinkaKarta" style="margin-bottom:20px; border-color:var(--purple); background:linear-gradient(135deg, rgba(124,58,237,0.20), rgba(59,130,246,0.10));">
+      <div style="display:flex; gap:14px; align-items:center; flex-wrap:wrap;">
+        <span style="font-size:24px;">🆕</span>
+        <div style="flex:1; min-width:220px;">
+          <div style="font-size:11.5px; color:var(--muted); text-transform:uppercase; letter-spacing:.7px; font-weight:700;">Novinka v systému · ${formatDate(u.datum)}</div>
+          <div style="font-size:14px; line-height:1.5; margin-top:3px;">${u.text}</div>
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          ${u.sekce ? `<button class="btn btn-primary btn-sm" onclick="document.querySelector('.nav-item[data-section=${u.sekce}]').click()">Vyzkoušet</button>` : ''}
+          <button class="btn btn-ghost btn-sm" onclick="event.stopPropagation(); document.getElementById('bellBtn').click()">Všechny novinky 🔔</button>
+        </div>
+      </div>
+    </div>`;
+}
+
 const UPDATES_KLIC = 'vondrasek_updates_seen';
 function updatesVideno() {
   try { const v = localStorage.getItem(UPDATES_KLIC); if (v !== null) return +v || 0; } catch (e) {}
@@ -1302,6 +1353,369 @@ window.openTerminModal = function(id) {
 };
 
 // ==========================================================
+// DOVOLENÁ A NEMOC — volno se zapíše jednou za celé období, zástup si appka dosadí sama (viz ridicTrasyDen)
+// ==========================================================
+const VOLNO_DUVODY = {
+  dovolena: { ik: '🌴', nazev: 'Dovolená', barva: '#10B981' },
+  nemoc: { ik: '🤒', nazev: 'Nemoc', barva: '#EF4444' },
+  jine: { ik: '📌', nazev: 'Jiné volno', barva: '#3B82F6' }
+};
+const volnoDruh = (n) => (VOLNO_DUVODY[n.duvod] ? n.duvod : 'jine');
+const volnoDuvod = (n) => VOLNO_DUVODY[volnoDruh(n)];
+const volnoRozsah = (n) => n.od === n.do ? formatDate(n.od) : `${datumKratce(n.od)} – ${formatDate(n.do)}`;
+const dniText = (n) => `${n} ${czechDny(n)}`;
+const jizdnichDnuText = (n) => `${n} ${n === 1 ? 'jízdní den' : n >= 2 && n <= 4 ? 'jízdní dny' : 'jízdních dnů'}`;
+const trasyRidice = (jmeno) => PNS_ROUTES.filter(r => (state.pnsRouteConfig[r] || {}).stalyRidic === jmeno);
+
+// Jízdní dny PNS v období od–do (včetně)
+function jizdniDnyMezi(od, doo) {
+  const out = [];
+  for (let d = new Date(od + 'T00:00:00'), i = 0; i < 800; d = addDays(d, 1), i++) {
+    const iso = toISO(d);
+    if (!(iso <= doo)) break;
+    if (isDrivingDay(iso)) out.push(iso);
+  }
+  return out;
+}
+
+// Dny, kdy kvůli tomuto volnu nemá trasa žádného řidiče: [{ route, dny: [...] }] (v rozmezí odIso–doIso)
+function volnoBezRidice(n, odIso, doIso) {
+  const dny = jizdniDnyMezi(n.od > odIso ? n.od : odIso, doIso && doIso < n.do ? doIso : n.do);
+  return PNS_ROUTES.map(route => ({
+    route,
+    dny: dny.filter(iso => { const e = efektivniTrasaDen(route, iso); return !e.nejelo && !e.ridic && e.zastupZa === n.ridic; })
+  })).filter(x => x.dny.length);
+}
+
+// Dny, kdy je v kalendáři Malé dopravy ručně zapsaný řidič, který má přitom volno
+function volnoKolize(n, odIso) {
+  return jizdniDnyMezi(n.od > odIso ? n.od : odIso, n.do).flatMap(iso =>
+    Object.entries(denniVyjimky(iso)).filter(([, v]) => v && v.ridic === n.ridic && !v.nejelo).map(([route]) => ({ route, iso })));
+}
+
+// Co je potřeba dořešit v příštích dnech: trasy bez řidiče a ruční zápisy v kalendáři, které se tlučou s volnem
+function volnoProblemy(dniDopredu) {
+  const dnes = toISO(new Date()), konec = toISO(addDays(new Date(), dniDopredu));
+  const out = [];
+  (state.nepritomnosti || []).forEach(n => {
+    if (n.do < dnes || n.od > konec) return;
+    volnoBezRidice(n, dnes, konec).forEach(x => out.push({ n, route: x.route, iso: x.dny[0], pocet: x.dny.length, typ: 'bez' }));
+    volnoKolize(n, dnes).filter(k => k.iso <= konec).forEach(k => out.push({ n, route: k.route, iso: k.iso, pocet: 1, typ: 'kolize' }));
+  });
+  return out.sort((a, b) => a.iso.localeCompare(b.iso) || a.route.localeCompare(b.route));
+}
+
+function aktualizujVolnoBadge() {
+  const b = document.getElementById('volnoBadge');
+  if (!b) return;
+  const n = state.role === 'owner' ? new Set(volnoProblemy(14).map(p => p.n.id)).size : 0;
+  b.hidden = n === 0; b.textContent = n;
+}
+
+// Štítky "trasa → zástup" u jednoho volna
+function volnoStitky(n) {
+  const dnes = toISO(new Date()), trasy = trasyRidice(n.ridic);
+  if (!trasy.length) return '<span style="font-size:12px; color:var(--dim);">nemá stálou trasu PNS</span>';
+  const bez = n.do >= dnes ? volnoBezRidice(n, dnes) : [];
+  return trasy.map(route => {
+    const z = (n.zastupy || {})[route] || '';
+    const b = bez.find(x => x.route === route);
+    if (b) return `<span class="badge warn" title="Dny bez řidiče: ${b.dny.map(datumKratce).join(' ')}">⚠ ${z ? `${route} → ${escH(z)} · ${dniText(b.dny.length)} bez řidiče` : `${route} bez zástupu`}</span>`;
+    return z ? `<span class="badge info">${route} → ${escH(z)}</span>` : `<span style="font-size:12px; color:var(--dim);">trasa ${route}</span>`;
+  }).join(' ');
+}
+
+// Jeden řádek volna (karta na hlavní stránce i seznam na stránce Dovolená a nemoc)
+function volnoRadek(n) {
+  const dnes = toISO(new Date()), d = volnoDuvod(n), zaDni = dnyDoData(n.od);
+  const kdy = n.do < dnes ? '' : n.od <= dnes ? 'právě teď' : zaDni === 1 ? 'od zítřka' : `za ${dniText(zaDni)}`;
+  return `
+    <div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap; padding:10px 12px; background:var(--card); border-radius:var(--radius-sm); margin-bottom:6px; border-left:3px solid ${d.barva};">
+      <span style="font-size:18px;" title="${d.nazev}">${d.ik}</span>
+      <div style="flex:1; min-width:200px; font-size:13px;">
+        <b>${escH(n.ridic)}</b> <span style="color:var(--muted);">· ${d.nazev.toLowerCase()} · ${volnoRozsah(n)} · ${jizdnichDnuText(jizdniDnyMezi(n.od, n.do).length)}${kdy ? ' · ' + kdy : ''}</span>
+        <div style="margin-top:5px; display:flex; gap:6px; flex-wrap:wrap;">${volnoStitky(n)}</div>
+        ${n.poznamka ? `<div style="color:var(--dim); font-size:12px; margin-top:4px;">${escH(n.poznamka)}</div>` : ''}
+      </div>
+      <button class="btn btn-ghost btn-sm" onclick="openVolnoModal(${+n.id})">Upravit</button>
+    </div>`;
+}
+
+// Karta na hlavní stránce majitele: kdo má volno teď a v příštích 14 dnech (jinak se neukazuje)
+function renderVolnoKarta() {
+  const dnes = toISO(new Date()), za14 = toISO(addDays(new Date(), 14));
+  const seznam = (state.nepritomnosti || []).filter(n => n.do >= dnes && n.od <= za14).sort((a, b) => a.od.localeCompare(b.od) || a.ridic.localeCompare(b.ridic, 'cs'));
+  if (!seznam.length) return '';
+  return `
+    <div class="card-panel" style="margin-bottom:20px; border-color:${volnoProblemy(14).length ? 'var(--amber)' : 'var(--border-c)'};" id="volnoKarta">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:8px;">
+        <h3 style="margin:0;">🌴 Kdo má volno</h3>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button class="btn btn-ghost btn-sm" onclick="document.querySelector('.nav-item[data-section=volno]').click()">Všechno volno</button>
+          <button class="btn btn-primary btn-sm" onclick="openVolnoModal()">+ Zapsat volno</button>
+        </div>
+      </div>
+      ${seznam.map(volnoRadek).join('')}
+    </div>`;
+}
+
+// ---- stránka Dovolená a nemoc ----
+function volnoMesicIso() { const d = new Date(); return toISO(new Date(d.getFullYear(), d.getMonth() + (window._volnoMesic || 0), 1)).slice(0, 7); }
+window.volnoPosun = function (k) { window._volnoMesic = (window._volnoMesic || 0) + k; renderSection('volno'); };
+
+// Kalendář volna za měsíc: řádek = řidič, sloupec = den
+function renderVolnoKalendar() {
+  const mesic = volnoMesicIso(), [y, m] = mesic.split('-').map(Number), pocet = new Date(y, m, 0).getDate(), dnes = toISO(new Date());
+  const dny = Array.from({ length: pocet }, (_, i) => `${mesic}-${String(i + 1).padStart(2, '0')}`);
+  const vMesici = (state.nepritomnosti || []).filter(n => n.od <= dny[pocet - 1] && n.do >= dny[0]);
+  const jmena = [...new Set(vMesici.map(n => n.ridic))].sort((a, b) => a.localeCompare(b, 'cs'));
+  const bunka = (jmeno, iso) => {
+    const n = nepritomnost(jmeno, iso), jede = isDrivingDay(iso);
+    const okraj = iso === dnes ? 'outline:2px solid var(--purple);' : '';
+    if (!n) return `<td style="width:22px; height:22px; border-radius:4px; background:rgba(255,255,255,${jede ? '0.05' : '0.015'}); ${okraj}"></td>`;
+    const zast = Object.entries(n.zastupy || {}).filter(([, z]) => z).map(([t, z]) => `${t} → ${z}`).join(', ');
+    return `<td onclick="openVolnoModal(${+n.id})" title="${hAttr(`${datumKratce(iso)} ${jmeno}: ${volnoDuvod(n).nazev.toLowerCase()}${zast ? ' (' + zast + ')' : ''}`)}" style="width:22px; height:22px; border-radius:4px; cursor:pointer; background:${volnoDuvod(n).barva}; opacity:${jede ? '1' : '0.35'}; ${okraj}"></td>`;
+  };
+  return `
+    <div class="card-panel" style="margin-bottom:20px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:10px;">
+        <button class="btn btn-ghost btn-sm" onclick="volnoPosun(-1)">← Předchozí</button>
+        <h3 style="margin:0;">Kalendář volna — ${EON_MESICE[m - 1]} ${y}</h3>
+        <button class="btn btn-ghost btn-sm" onclick="volnoPosun(1)">Další →</button>
+      </div>
+      ${jmena.length ? `
+      <div style="overflow-x:auto;">
+        <table style="border-collapse:separate; border-spacing:2px; font-size:11px;">
+          <thead><tr><th style="text-align:left; padding-right:8px;">Řidič</th>${dny.map(iso => `<th style="font-weight:600; color:${isDrivingDay(iso) ? 'var(--muted)' : 'var(--dim)'}; text-align:center;">${+iso.slice(8)}</th>`).join('')}</tr></thead>
+          <tbody>${jmena.map(j => `<tr><td style="white-space:nowrap; padding-right:8px; font-size:12.5px;">${escH(j)}</td>${dny.map(iso => bunka(j, iso)).join('')}</tr>`).join('')}</tbody>
+        </table>
+      </div>
+      <div style="display:flex; gap:16px; flex-wrap:wrap; margin-top:10px; font-size:11.5px; color:var(--muted);">
+        ${Object.values(VOLNO_DUVODY).map(d => `<span><span style="display:inline-block; width:10px; height:10px; border-radius:3px; background:${d.barva}; margin-right:5px;"></span>${d.nazev}</span>`).join('')}
+        <span>Světlejší pole = den, kdy se PNS nejede. Klikem na barevné pole volno upravíš.</span>
+      </div>` : '<div class="empty-state"><div class="empty-ic">🗓️</div>V tomto měsíci nemá nikdo zapsané volno.</div>'}
+    </div>`;
+}
+
+// Kolik jízdních dnů má kdo za rok (dovolená / nemoc / jiné), včetně naplánovaných
+function renderVolnoSouhrn(rok) {
+  const od = `${rok}-01-01`, doo = `${rok}-12-31`, podle = {};
+  (state.nepritomnosti || []).forEach(n => {
+    if (n.do < od || n.od > doo) return;
+    const o = podle[n.ridic] || (podle[n.ridic] = { dovolena: 0, nemoc: 0, jine: 0 });
+    o[volnoDruh(n)] += jizdniDnyMezi(n.od > od ? n.od : od, n.do < doo ? n.do : doo).length;
+  });
+  const radky = Object.entries(podle).sort((a, b) => a[0].localeCompare(b[0], 'cs'));
+  if (!radky.length) return '';
+  return `
+    <div class="card-panel" style="margin-bottom:20px;">
+      <h3>Souhrn za rok ${rok}</h3>
+      <p class="csub">Počet jízdních dnů PNS, včetně naplánovaných.</p>
+      <table class="data-table">
+        <thead><tr><th>Řidič</th>${Object.values(VOLNO_DUVODY).map(d => `<th style="text-align:right">${d.ik} ${d.nazev}</th>`).join('')}</tr></thead>
+        <tbody>${radky.map(([j, o]) => `<tr><td><b>${escH(j)}</b></td>${Object.keys(VOLNO_DUVODY).map(k => `<td style="text-align:right">${o[k] || '—'}</td>`).join('')}</tr>`).join('')}</tbody>
+      </table>
+    </div>`;
+}
+
+function renderVolno() {
+  const dnes = toISO(new Date());
+  const vse = (state.nepritomnosti || []).slice().sort((a, b) => a.od.localeCompare(b.od) || a.ridic.localeCompare(b.ridic, 'cs'));
+  const ted = vse.filter(n => n.do >= dnes), minule = vse.filter(n => n.do < dnes).reverse();
+  const problemy = volnoProblemy(60);
+  return `
+    <div class="page-head">
+      <div><h1>🌴 Dovolená a nemoc</h1><p>Zapiš volno jednou za celé období a vyber zástup. Appka ho na trasách dosadí sama — v přehledu dne, kalendáři Malé dopravy, uzávěrce i připomínkách.</p></div>
+      <div class="page-actions"><button class="btn btn-primary" onclick="openVolnoModal()">+ Zapsat volno</button></div>
+    </div>
+    ${problemy.length ? `
+    <div class="card-panel" style="margin-bottom:20px; border-color:var(--amber);">
+      <h3>⚠️ Je potřeba dořešit</h3>
+      <p class="csub">V příštích 60 dnech.</p>
+      ${problemy.slice(0, 12).map(p => `
+        <div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap; padding:9px 12px; background:var(--card); border-radius:var(--radius-sm); margin-bottom:6px; font-size:13px;">
+          <div style="flex:1; min-width:200px;">${p.typ === 'bez'
+            ? `Trasa <b>${p.route}</b> od ${formatDate(p.iso)} nemá řidiče (${jizdnichDnuText(p.pocet)}) — ${escH(p.n.ridic)} má volno.`
+            : `${formatDate(p.iso)}, trasa <b>${p.route}</b>: v kalendáři je ručně zapsáno ${escH(p.n.ridic)}, ale má volno.`}</div>
+          ${p.typ === 'bez'
+            ? `<button class="btn btn-primary btn-sm" onclick="openVolnoModal(${+p.n.id})">Doplnit zástup</button>`
+            : `<button class="btn btn-ghost btn-sm" onclick="otevritDenMaleDopravy('${p.iso}')">Otevřít den</button>`}
+        </div>`).join('')}
+      ${problemy.length > 12 ? `<p class="csub" style="margin:0;">… a další (${problemy.length - 12}).</p>` : ''}
+    </div>` : ''}
+    <div class="card-panel" style="margin-bottom:20px;">
+      <h3>Teď a nadcházející</h3>
+      ${ted.length ? ted.map(volnoRadek).join('') : '<div class="empty-state"><div class="empty-ic">🌴</div>Nikdo nemá zapsané volno. Přidej ho tlačítkem „+ Zapsat volno".</div>'}
+    </div>
+    ${renderVolnoKalendar()}
+    ${renderVolnoSouhrn(+volnoMesicIso().slice(0, 4))}
+    ${minule.length ? `
+    <details class="card-panel" style="margin-bottom:20px;">
+      <summary style="cursor:pointer; font-weight:700;">Proběhlé volno (${minule.length})</summary>
+      <div style="margin-top:12px;">${minule.slice(0, 30).map(volnoRadek).join('')}</div>
+    </details>` : ''}`;
+}
+window.otevritDenMaleDopravy = function (iso) {
+  document.querySelector('.nav-item[data-section="mala-doprava"]').click();
+  openMalaDopravaDen(iso);
+};
+
+// ---- zadání a úprava volna ----
+// Kontrola zadávaného volna: chyba (nedá se uložit) a upozornění do náhledu
+function volnoKontrola(z, id) {
+  const zpravy = [];
+  if (!z.ridic || !z.od || !z.do) return { chyba: 'Vyber řidiče a termín.', dny: [], zpravy };
+  if (z.do < z.od) return { chyba: 'Datum „Do" je dřív než „Od".', dny: [], zpravy };
+  if (Math.round((new Date(z.do) - new Date(z.od)) / 86400000) >= 366) return { chyba: 'Nejvýš rok najednou — delší volno zapiš po částech.', dny: [], zpravy };
+  const jine = (state.nepritomnosti || []).filter(x => x.id !== id);
+  const prekryv = jine.find(x => x.ridic === z.ridic && x.od <= z.do && x.do >= z.od);
+  if (prekryv) return { chyba: `${z.ridic} už má v tomhle termínu zapsáno: ${volnoDuvod(prekryv).nazev.toLowerCase()} ${volnoRozsah(prekryv)}. Uprav ten záznam.`, dny: [], zpravy };
+  const dny = jizdniDnyMezi(z.od, z.do);
+  trasyRidice(z.ridic).forEach(route => {
+    const zastup = z.zastupy[route] || '';
+    if (!zastup) { zpravy.push(['pozor', `Trasa ${route} je zatím bez zástupu (${jizdnichDnuText(dny.length)} bez řidiče). Zástup můžeš doplnit později.`]); return; }
+    const volnych = dny.filter(iso => jine.some(x => x.ridic === zastup && x.od <= iso && iso <= x.do)).length;
+    if (volnych) zpravy.push(['pozor', `${zastup} má z toho ${dniText(volnych)} taky volno — tehdy bude trasa ${route} bez řidiče.`]);
+    const vlastni = trasyRidice(zastup);
+    if (vlastni.length) zpravy.push(['info', `${zastup} má vlastní trasu ${vlastni.join(', ')}, v těch dnech pojede i ${route}.`]);
+    const dalsi = [...new Set(jine.filter(x => x.od <= z.do && x.do >= z.od).flatMap(x => Object.entries(x.zastupy || {}).filter(([, kdo]) => kdo === zastup).map(([t]) => t)))];
+    if (dalsi.length) zpravy.push(['info', `${zastup} v tom termínu zastupuje i na trase ${dalsi.join(', ')}.`]);
+  });
+  const rucne = dny.filter(iso => trasyRidice(z.ridic).some(route => { const kdo = (denniVyjimky(iso)[route] || {}).ridic; return kdo && kdo !== z.zastupy[route]; })).length;
+  if (rucne) zpravy.push(['info', `V kalendáři Malé dopravy je na ${dniText(rucne)} ručně vybraný jiný řidič — ruční zápis má přednost.`]);
+  const kolize = dny.flatMap(iso => Object.entries(denniVyjimky(iso)).filter(([, v]) => v && v.ridic === z.ridic).map(([t]) => `${t} (${datumKratce(iso)})`));
+  if (kolize.length) zpravy.push(['pozor', `V kalendáři má ${z.ridic} ruční zápis na trase ${kolize.slice(0, 4).join(', ')}${kolize.length > 4 ? ' a dalších' : ''} — tam zůstane, dokud to neupravíš.`]);
+  return { chyba: '', dny, zpravy };
+}
+
+window.openVolnoModal = function (id) {
+  const stare = document.getElementById('volnoModal'); if (stare) stare.remove();
+  const dnes = toISO(new Date());
+  const puvodni = (state.nepritomnosti || []).find(x => x.id === id);
+  const n = puvodni || { ridic: '', od: dnes, do: dnes, duvod: 'dovolena', zastupy: {}, poznamka: '' };
+  const jmena = state.ridici.map(r => r.jmeno);
+  if (n.ridic && !jmena.includes(n.ridic)) jmena.push(n.ridic);
+  document.body.insertAdjacentHTML('beforeend', `
+    <div class="modal-overlay open" id="volnoModal"><div class="modal" style="max-width:560px;">
+      <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px;">
+        <h2 style="margin-bottom:2px;">${puvodni ? 'Upravit volno' : '🌴 Zapsat volno'}</h2>
+        <button type="button" class="btn btn-ghost btn-sm" data-zavrit>✕</button>
+      </div>
+      <p class="modal-sub">Jednou za celé období — zástup appka dosadí na trasy sama.</p>
+      <form id="volnoForm">
+        <div class="form-cols-2">
+          <div class="form-row"><label>Řidič *</label><select name="ridic" required><option value="">— vyber —</option>${jmena.map(j => `<option value="${hAttr(j)}" ${j === n.ridic ? 'selected' : ''}>${escH(j)}</option>`).join('')}</select></div>
+          <div class="form-row"><label>Druh *</label><select name="duvod">${Object.entries(VOLNO_DUVODY).map(([k, d]) => `<option value="${k}" ${k === volnoDruh(n) ? 'selected' : ''}>${d.ik} ${d.nazev}</option>`).join('')}</select></div>
+        </div>
+        <div class="form-cols-2">
+          <div class="form-row"><label>Od *</label><input type="date" name="od" value="${n.od}" required></div>
+          <div class="form-row"><label>Do (včetně) *</label><input type="date" name="do" value="${n.do}" required></div>
+        </div>
+        <div id="volnoZastupy"></div>
+        <div class="form-row"><label>Poznámka (vidíš jen ty)</label><input type="text" name="poznamka" value="${hAttr(n.poznamka)}" placeholder="nepovinné"></div>
+        <div id="volnoNahled" style="margin:12px 0 4px; padding:12px 14px; background:var(--card); border-radius:var(--radius-sm); border:1px solid var(--border-c); font-size:12.5px; color:var(--muted);"></div>
+        <div class="modal-actions">
+          ${puvodni ? '<button type="button" class="btn btn-danger" data-smazat style="margin-right:auto;">Smazat</button>' : ''}
+          <button type="button" class="btn btn-ghost" data-zavrit>Zrušit</button>
+          <button type="submit" class="btn btn-primary">${puvodni ? 'Uložit' : 'Zapsat volno'}</button>
+        </div>
+      </form>
+    </div></div>`);
+  const overlay = document.getElementById('volnoModal'), f = document.getElementById('volnoForm');
+  const pole = (jmeno) => f.elements[jmeno];
+  const vybrane = { ...(n.zastupy || {}) };   // zástupy zvolené ve formuláři (drží se i při změně termínu)
+
+  const zaznamZFormulare = () => {
+    const zastupy = puvodni && puvodni.ridic === pole('ridic').value ? { ...(puvodni.zastupy || {}) } : {};
+    trasyRidice(pole('ridic').value).forEach(t => { zastupy[t] = vybrane[t] || ''; });
+    return { ridic: pole('ridic').value, od: pole('od').value, do: pole('do').value, duvod: pole('duvod').value, zastupy, poznamka: pole('poznamka').value.trim() };
+  };
+  const vykresliNahled = () => {
+    const z = zaznamZFormulare(), box = document.getElementById('volnoNahled'), k = volnoKontrola(z, id);
+    if (k.chyba) { box.innerHTML = `<span style="color:${z.ridic ? 'var(--red)' : 'var(--muted)'};">${escH(k.chyba)}</span>`; return; }
+    box.innerHTML = `<div style="color:var(--ice);">📅 <b>${jizdnichDnuText(k.dny.length)}</b> (${volnoRozsah(z)})</div>`
+      + k.zpravy.map(([typ, text]) => `<div style="margin-top:5px; color:${typ === 'pozor' ? 'var(--amber)' : 'var(--muted)'};">${typ === 'pozor' ? '⚠' : 'ℹ️'} ${escH(text)}</div>`).join('');
+  };
+  const vykresliZastupy = () => {
+    const ridic = pole('ridic').value, box = document.getElementById('volnoZastupy'), trasy = ridic ? trasyRidice(ridic) : [];
+    if (!ridic) box.innerHTML = '';
+    else if (!trasy.length) box.innerHTML = `<p style="font-size:12.5px; color:var(--muted); margin-bottom:12px;">${escH(ridic)} nemá stálou trasu PNS — zástup se nevybírá.</p>`;
+    else {
+      const dny = jizdniDnyMezi(pole('od').value, pole('do').value);
+      box.innerHTML = trasy.map(route => `
+        <div class="form-row"><label>Zástup na trase ${route}</label>
+          <select data-trasa="${route}">
+            <option value="">— bez zástupu (zatím) —</option>
+            ${state.ridici.filter(r => r.jmeno !== ridic).map(r => {
+              const vlastni = trasyRidice(r.jmeno), maVolno = dny.some(iso => (state.nepritomnosti || []).some(x => x.id !== id && x.ridic === r.jmeno && x.od <= iso && iso <= x.do));
+              return `<option value="${hAttr(r.jmeno)}" ${vybrane[route] === r.jmeno ? 'selected' : ''}>${escH(r.jmeno)}${vlastni.length ? ` (trasa ${vlastni.join(', ')})` : ''}${maVolno ? ' — má volno' : ''}</option>`;
+            }).join('')}
+          </select>
+        </div>`).join('');
+      box.querySelectorAll('select[data-trasa]').forEach(s => s.addEventListener('change', () => { vybrane[s.dataset.trasa] = s.value; vykresliNahled(); }));
+    }
+    vykresliNahled();
+  };
+
+  overlay.querySelectorAll('[data-zavrit]').forEach(b => b.addEventListener('click', () => overlay.remove()));
+  pole('ridic').addEventListener('change', vykresliZastupy);
+  pole('od').addEventListener('change', () => { if (pole('do').value < pole('od').value) pole('do').value = pole('od').value; vykresliZastupy(); });
+  pole('do').addEventListener('change', vykresliZastupy);
+  f.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const z = zaznamZFormulare(), k = volnoKontrola(z, id);
+    if (k.chyba) { alert(k.chyba); return; }
+    const zaznam = { id: puvodni ? puvodni.id : Date.now(), ...z };
+    if (puvodni) state.nepritomnosti = state.nepritomnosti.map(x => x.id === puvodni.id ? zaznam : x);
+    else state.nepritomnosti.push(zaznam);
+    saveState(); overlay.remove(); renderSection(aktualniSekceNazev('volno'));
+  });
+  const smazat = overlay.querySelector('[data-smazat]');
+  if (smazat) smazat.addEventListener('click', () => {
+    if (!confirm(`Smazat volno — ${puvodni.ridic} (${volnoRozsah(puvodni)})? Na trasách pak zase pojede stálý řidič.`)) return;
+    state.nepritomnosti = state.nepritomnosti.filter(x => x.id !== puvodni.id);
+    saveState(); overlay.remove(); renderSection(aktualniSekceNazev('volno'));
+  });
+  vykresliZastupy();
+};
+
+// ---- řidič a vedoucí dopravy: vlastní volno a zástupy posílá server (sync.me.volno / sync.me.zastupy, bez důvodu a poznámky) ----
+const mojeVolno = () => (sync.me && sync.me.volno) || [];
+const mojeZastupy = () => (sync.me && sync.me.zastupy) || [];
+const zastupPro = (route, iso) => mojeZastupy().find(z => String(z.trasa) === String(route) && z.od <= iso && iso <= z.do);
+// Trasy, které má přihlášený řidič v daný den na starost: vlastní (když nemá volno) a ty, na kterých zastupuje
+function mojeTrasyDen(iso) {
+  const vlastni = ((sync.me && sync.me.mojeTrasy) || []).map(String);
+  const volno = mojeVolno().some(v => v.od <= iso && iso <= v.do);
+  const zastup = mojeZastupy().filter(z => z.od <= iso && iso <= z.do && (!volno || z.rucne)).map(z => String(z.trasa));
+  return [...new Set([...(volno ? [] : vlastni), ...zastup])];
+}
+// Zástupy zapsané po dnech (z kalendáře) spojí v souvislé období
+function spojZastupy(seznam) {
+  const out = [];
+  seznam.slice().sort((a, b) => String(a.trasa).localeCompare(String(b.trasa)) || a.od.localeCompare(b.od)).forEach(z => {
+    const p = out[out.length - 1];
+    if (p && p.trasa === z.trasa && p.za === z.za && jizdniDnyMezi(toISO(addDays(new Date(p.do + 'T00:00:00'), 1)), z.od).length <= 1) { if (z.do > p.do) p.do = z.do; return; }
+    out.push({ ...z });
+  });
+  return out.sort((a, b) => a.od.localeCompare(b.od));
+}
+function renderMojeVolnoKarta() {
+  const dnes = toISO(new Date());
+  const zastupy = spojZastupy(mojeZastupy().filter(z => z.do >= dnes));
+  const volno = mojeVolno().filter(v => v.do >= dnes).sort((a, b) => a.od.localeCompare(b.od));
+  if (!zastupy.length && !volno.length) return '';
+  const radek = (html) => `<div style="padding:9px 12px; background:var(--card); border-radius:var(--radius-sm); margin-bottom:6px; font-size:13.5px;">${html}</div>`;
+  return `
+    <div class="card-panel" style="margin-bottom:20px; border-color:var(--purple-light);">
+      <h3>🤝 Zástupy a volno</h3>
+      ${zastupy.map(z => radek(`🤝 Zastupuješ na trase <b>${escH(z.trasa)}</b>${z.za ? ` (za ${escH(z.za)})` : ''} · ${volnoRozsah(z)}`)).join('')}
+      ${volno.map(v => radek(`🌴 Máš zapsané volno ${volnoRozsah(v)}`)).join('')}
+      ${zastupy.length ? '<p class="csub" style="margin:8px 0 0;">Km za zástup zapiš přes „📣 Km / objížďka" a vyber tu trasu.</p>' : ''}
+    </div>`;
+}
+
+// ==========================================================
 // BUSINESS KARTA (dashboard majitele) — cashflow a ziskovost za kalendářní měsíc, průběžně
 // Příjmy a náklady po částech byznysu: velká doprava CZ / EU (z financí jízd), malá doprava PNS (z nastavení tras),
 // Eon (dny × sazba) a fixní náklady vozidel. Mzdy se nepřičítají zvlášť (jsou v odměnách tras a v nákladech jízd).
@@ -1443,12 +1857,12 @@ function renderBusinessKarta() {
           <div style="display:flex; gap:12px; margin-bottom:8px;">
             ${mini('Příjmy', kc(d.prijmy), 'var(--green)')}${mini('Náklady', kc(d.naklady))}${mini('Zisk · ' + marze.replace('.', ',') + ' %', kc(d.zisk), d.zisk >= 0 ? 'var(--green)' : 'var(--red)')}
           </div>
-          <table class="data-table" style="font-size:12.5px; white-space:nowrap;">
+          <div style="overflow-x:auto;"><table class="data-table" style="font-size:12.5px; white-space:nowrap;">
             <thead><tr><th style="padding:5px 8px;">Část provozu</th><th style="text-align:right; padding:5px 8px;">Příjmy</th><th style="text-align:right; padding:5px 8px;">Náklady</th><th style="text-align:right; padding:5px 8px;">Zisk</th></tr></thead>
             <tbody>
               ${d.radky.map((r, i) => `<tr><td style="padding:4px 8px;">${['🚚 Velká CZ', '🌍 Velká EU', '📰 PNS', '🚐 Eon', '🔧 Fixní'][i]}</td><td style="text-align:right; padding:4px 8px;">${r.p ? kc(r.p) : '—'}</td><td style="text-align:right; padding:4px 8px;">${r.c ? kc(r.c) : '—'}</td><td style="text-align:right; padding:4px 8px;">${r.p || r.c ? bar(r.p - r.c) : '—'}</td></tr>`).join('')}
             </tbody>
-          </table>
+          </table></div>
         </div>
         <div>${nadpisGrafu('Příjmy a náklady podle části')}${graf1}</div>
         <div>${nadpisGrafu('Posledních 6 měsíců')}${graf2}</div>
@@ -1635,6 +2049,13 @@ window.openObjizdkaHlaseniModal = function(predvyplneneDatum) {
   const dnes = (typeof predvyplneneDatum === 'string' && predvyplneneDatum) || toISO(new Date());
   // Vedoucí dopravy může nahlásit objížďku i za jiného řidiče — pak si vybere trasu ze všech tras PNS,
   // ne jen ze svých vlastních (appka stejně ověří na serveru, že se trasa s vybraným řidičem shoduje).
+  const zastupy = jeDispecer ? [] : mojeZastupy();
+  // Řidič, který zastupuje: trasy pro zvolený den (co má ten den na starost), pak jeho vlastní
+  const nabidkaTras = (iso) => {
+    let seznam = [...new Set([...mojeTrasyDen(iso), ...trasy.map(String)])];
+    if (!seznam.length) seznam = [...new Set(zastupy.map(z => String(z.trasa)))];
+    return seznam.map(t => { const z = zastupPro(t, iso); return `<option value="${t}">${t}${z && z.za ? ` — zástup za ${escH(z.za)}` : ''}</option>`; }).join('');
+  };
   document.body.insertAdjacentHTML('beforeend', `
     <div class="modal-overlay open" id="objizdkaHlaseniModal"><div class="modal">
       <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:6px;">
@@ -1642,7 +2063,7 @@ window.openObjizdkaHlaseniModal = function(predvyplneneDatum) {
         <button class="btn btn-ghost btn-sm" onclick="document.getElementById('objizdkaHlaseniModal').remove()">✕</button>
       </div>
       <p class="modal-sub">Zadej stav tachometru při výjezdu a příjezdu — appka spočítá najeté km za den a případnou objížďku oproti plánu trasy. Nebo jen zapiš km navíc. Vše se rovnou zapíše majiteli do Malé dopravy.</p>
-      ${!jeDispecer && trasy.length === 0 ? `
+      ${!jeDispecer && trasy.length === 0 && !zastupy.length ? `
         <p style="font-size:13px; color:var(--amber);">Zatím ti nevidím žádnou přiřazenou trasu PNS — zkus to za chvíli znovu, nebo to řekni majiteli.</p>
         <div class="modal-actions"><button type="button" class="btn btn-ghost" onclick="document.getElementById('objizdkaHlaseniModal').remove()">Zavřít</button></div>
       ` : `
@@ -1653,6 +2074,9 @@ window.openObjizdkaHlaseniModal = function(predvyplneneDatum) {
         </div>
         <div class="form-row"><label>Trasa *</label>
           <select name="trasa" required>${PNS_ROUTES.map(t => `<option value="${t}" ${trasy[0]===t?'selected':''}>${t}</option>`).join('')}</select>
+        </div>` : zastupy.length ? `
+        <div class="form-row"><label>Trasa *</label>
+          <select name="trasa" required>${nabidkaTras(dnes)}</select>
         </div>` : trasy.length > 1 ? `
         <div class="form-row"><label>Trasa *</label>
           <select name="trasa" required>${trasy.map(t => `<option value="${t}">${t}</option>`).join('')}</select>
@@ -1687,6 +2111,11 @@ window.openObjizdkaHlaseniModal = function(predvyplneneDatum) {
   `);
   const form = document.getElementById('objizdkaHlaseniForm');
   wireHlaseniTach(form);
+  if (form && zastupy.length) form.elements['datum'].addEventListener('change', () => {
+    const den = form.elements['datum'].value, vyber = form.elements['trasa'], puvodni = vyber.value;
+    vyber.innerHTML = nabidkaTras(den);
+    if (mojeTrasyDen(den).includes(puvodni)) vyber.value = puvodni;
+  });
   if (form) form.addEventListener('submit', (e) => {
     e.preventDefault();
     const fd = new FormData(form);
@@ -1898,29 +2327,39 @@ function renderMojeKmKarta() {
   const rok = vd.getFullYear(), mes = vd.getMonth(), mesic = `${rok}-${String(mes + 1).padStart(2, '0')}`, dnesIso = toISO(nyni);
   const hl = state.hlaseniObjizdek.filter(h => String(h.driverId) === mine && String(h.datum || '').startsWith(mesic));
   const jz = state.jizdy.filter(j => String(j.driverId) === mine && String(j.datum || '').startsWith(mesic));
-  if (!trasy.length && !hl.length && !jz.length && !window._mojeKmOffset) return '';
+  const maTrasy = trasy.length || mojeZastupy().length;
+  if (!maTrasy && !hl.length && !jz.length && !window._mojeKmOffset) return '';
   const naServeru = (coll, id) => !!(sync.snapshot[coll] && sync.snapshot[coll][String(id)]);
   const stav = (coll, rec) => naServeru(coll, rec.id) ? '<span style="color:var(--green);">✓ Uloženo na serveru</span>' : '<span style="color:var(--amber);">⏳ Odesílá se…</span>';
-  const radky = [];
-  let kmSoucet = 0, zapsano = 0, chybi = 0;
-  if (trasy.length) {
+  const radky = [], zapsaneDny = new Set(), chybejiciDny = new Set();
+  let kmSoucet = 0;
+  if (maTrasy) {
     const pocetDnu = new Date(rok, mes + 1, 0).getDate();
     for (let d = 1; d <= pocetDnu; d++) {
       const iso = toISO(new Date(rok, mes, d));
       if (iso > dnesIso || iso < PROVOZ_OD || !isDrivingDay(iso)) continue;
-      const h = hl.filter(x => x.datum === iso && trasy.includes(String(x.trasa))).sort((a, b) => b.id - a.id)[0];
-      if (h) {
-        zapsano++; kmSoucet += +h.kmDen || 0;
-        radky.push({ iso, html: `<tr><td>${formatDate(iso)}</td><td>PNS ${escH(h.trasa)}${h.tachDo ? `<div style="font-size:11.5px; color:var(--dim);">tachometr ${(+h.tachOd).toLocaleString('cs-CZ')} → ${(+h.tachDo).toLocaleString('cs-CZ')}</div>` : ''}</td>
-          <td style="text-align:right">${h.kmDen ? `<b>${h.kmDen} km</b>` : '—'}${+h.km > 0 ? `<div style="font-size:11.5px; color:var(--amber);">+${h.km} km objížďka</div>` : ''}</td>
-          <td>${stav('hlaseniObjizdek', h)}${h.stav === 'precteno' ? ' · majitel viděl' : ''}</td></tr>` });
-      } else {
-        chybi++;
-        radky.push({ iso, html: `<tr><td>${formatDate(iso)}</td><td>PNS ${escH(trasy.join(', '))}</td><td style="text-align:right;color:var(--amber);">nezapsáno</td>
-          <td><button class="btn btn-ghost btn-sm" onclick="openObjizdkaHlaseniModal('${iso}')">Zapsat km</button></td></tr>` });
-      }
+      const dnesni = mojeTrasyDen(iso);   // vlastní trasy (mimo volno) a zástupy
+      const hlDne = hl.filter(x => x.datum === iso).sort((a, b) => b.id - a.id);
+      // se zástupem se sleduje každá trasa zvlášť, jinak stačí jeden záznam za den; ve volnu jen když přesto něco nahlásil
+      const skupiny = dnesni.some(t => !trasy.includes(t)) ? dnesni.map(t => ({ popis: t, h: hlDne.find(x => String(x.trasa) === t) }))
+        : dnesni.length ? [{ popis: dnesni.join(', '), h: hlDne.find(x => dnesni.includes(String(x.trasa))) }]
+          : hlDne.slice(0, 1).map(h => ({ popis: h.trasa, h }));
+      skupiny.forEach(({ popis, h }) => {
+        if (h) {
+          zapsaneDny.add(iso); kmSoucet += +h.kmDen || 0;
+          const z = zastupPro(h.trasa, iso);
+          radky.push({ iso, html: `<tr><td>${formatDate(iso)}</td><td>PNS ${escH(h.trasa)}${z ? ' <span style="color:var(--muted);">(zástup)</span>' : ''}${h.tachDo ? `<div style="font-size:11.5px; color:var(--dim);">tachometr ${(+h.tachOd).toLocaleString('cs-CZ')} → ${(+h.tachDo).toLocaleString('cs-CZ')}</div>` : ''}</td>
+            <td style="text-align:right">${h.kmDen ? `<b>${h.kmDen} km</b>` : '—'}${+h.km > 0 ? `<div style="font-size:11.5px; color:var(--amber);">+${h.km} km objížďka</div>` : ''}</td>
+            <td>${stav('hlaseniObjizdek', h)}${h.stav === 'precteno' ? ' · majitel viděl' : ''}</td></tr>` });
+        } else {
+          chybejiciDny.add(iso);
+          radky.push({ iso, html: `<tr><td>${formatDate(iso)}</td><td>PNS ${escH(popis)}</td><td style="text-align:right;color:var(--amber);">nezapsáno</td>
+            <td><button class="btn btn-ghost btn-sm" onclick="openObjizdkaHlaseniModal('${iso}')">Zapsat km</button></td></tr>` });
+        }
+      });
     }
   }
+  const zapsano = zapsaneDny.size, chybi = chybejiciDny.size;
   jz.forEach(j => {
     kmSoucet += +j.km || 0;
     radky.push({ iso: j.datum, html: `<tr><td>${formatDate(j.datum)}</td><td>${escH(jizdaTrasaText(j))}${j.tachDo ? `<div style="font-size:11.5px; color:var(--dim);">tachometr ${(+j.tachOd).toLocaleString('cs-CZ')} → ${(+j.tachDo).toLocaleString('cs-CZ')}</div>` : ''}</td>
@@ -1935,7 +2374,7 @@ function renderMojeKmKarta() {
           <button class="btn btn-ghost btn-sm" onclick="mojeKmPosun(-1)">←</button><b>${EON_MESICE[mes]} ${rok}</b><button class="btn btn-ghost btn-sm" onclick="mojeKmPosun(1)" ${window._mojeKmOffset >= 0 ? 'disabled' : ''}>→</button>
         </div>
       </div>
-      <p class="csub">Za tento měsíc najeto <b style="color:var(--white);">${kmSoucet.toLocaleString('cs-CZ')} km</b>${trasy.length ? ` · zapsáno ${zapsano} ${zapsano === 1 ? 'den' : 'dní'}` : ''}${chybi ? ` · <span style="color:var(--amber);">nezapsáno ${chybi} ${chybi === 1 ? 'den' : 'dní'}</span>` : ''}. U každého záznamu vidíš, jestli se opravdu uložil.</p>
+      <p class="csub">Za tento měsíc najeto <b style="color:var(--white);">${kmSoucet.toLocaleString('cs-CZ')} km</b>${maTrasy ? ` · zapsáno ${zapsano} ${zapsano === 1 ? 'den' : 'dní'}` : ''}${chybi ?` · <span style="color:var(--amber);">nezapsáno ${chybi} ${chybi === 1 ? 'den' : 'dní'}</span>` : ''}. U každého záznamu vidíš, jestli se opravdu uložil.</p>
       ${radky.length ? `<table class="data-table"><thead><tr><th>Datum</th><th>Trasa</th><th style="text-align:right">Km</th><th>Stav</th></tr></thead><tbody>${radky.map(r => r.html).join('')}</tbody></table>` : '<div class="empty-state"><div class="empty-ic">🧭</div>V tomto měsíci zatím nic.</div>'}
     </div>`;
 }
@@ -2043,6 +2482,10 @@ function ziskatVarovani() {
     if (!st.due || !st.urgent) return;
     const text = st.dny < 0 ? `Termín „${t.nazev}" prošel o ${-st.dny} dní (${formatDate(st.due)})` : st.dny === 0 ? `Termín „${t.nazev}" je dnes` : `Termín „${t.nazev}" za ${st.dny} dní (${formatDate(st.due)})`;
     varovani.push({ ico: '📍❗', text, level: st.dny <= 0 ? 'err' : 'warn', dny: st.dny });
+  });
+  if (state.role === 'owner') volnoProblemy(7).filter(p => p.typ === 'bez').forEach(p => {   // trasa bez řidiče kvůli volnu
+    const dny = dnyDoData(p.iso);
+    varovani.push({ ico: '🌴', text: `Trasa ${p.route} ${dny <= 0 ? 'dnes' : formatDate(p.iso)} nemá řidiče — ${escH(p.n.ridic)} má volno`, level: dny <= 1 ? 'err' : 'warn', dny });
   });
   return varovani;
 }
@@ -3604,6 +4047,10 @@ function kratkeJmenoRidice(jmeno) {
 function prenesPrejmenovaniRidice(stare, nove) {
   if (!stare || !nove || stare === nove) return;
   Object.values(state.pnsRouteConfig).forEach(cfg => { if (cfg.stalyRidic === stare) cfg.stalyRidic = nove; });
+  (state.nepritomnosti || []).forEach(n => {
+    if (n.ridic === stare) n.ridic = nove;
+    Object.keys(n.zastupy || {}).forEach(route => { if (n.zastupy[route] === stare) n.zastupy[route] = nove; });
+  });
   Object.values(state.malaDoprava).forEach(den => {
     if (den.ridic === stare) den.ridic = nove;
     [den.vyjimky, den.trasy].forEach(mapa => {
@@ -3978,6 +4425,8 @@ function renderMalaDoprava() {
       <div style="display:flex; gap:18px; flex-wrap:wrap; margin-top:16px; padding-top:14px; border-top:1px solid var(--border-c); font-size:11.5px; color:var(--muted);">
         <span><span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--panel);border:1px solid var(--border-c);margin-right:5px;"></span>Normální den (automaticky)</span>
         <span><span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--amber);margin-right:5px;"></span>Má výjimku</span>
+        <span>🌴 někdo má volno</span>
+        <span><span style="display:inline-block;width:10px;height:10px;border-radius:3px;border:1px solid var(--red);margin-right:5px;"></span>Trasa bez řidiče</span>
         <span><span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--card);border:1px solid var(--border-c);opacity:0.4;margin-right:5px;"></span>Nejede se</span>
       </div>
     </div>
@@ -4116,19 +4565,23 @@ function uzaverkaData(mesic) {
       prijemPns += cfg.cenovyModel === 'pausal' ? (+cfg.pausalZaDen || 0) : (((+cfg.kmZaDen || 0) + eff.objizdkaKm) * (+cfg.cenaZaKm || 0));
     }));
     const prijemVelka = state.jizdy.filter(j => String(j.driverId) === String(r.id) && String(j.datum || '').startsWith(mesic) && j.financni).reduce((s, j) => s + (+j.financni.fakturovano || 0), 0);
-    return { jmeno: r.jmeno, trasy: [...trasy], prijem: prijemPns + x.eonDny * EON_PRIJEM_ZA_DEN + prijemVelka, pns: x.pnsDny, eon: x.eonDny, velka: x.jizdy, km: x.km + x.pnsKm, odmena: x.odmena, mzda: +r.mesicniMzda || 0,
+    const volno = { dovolena: 0, nemoc: 0, jine: 0 };   // jízdní dny volna do dneška — podklad pro náhradu mzdy
+    dny.forEach(iso => { const n = nepritomnost(r.jmeno, iso); if (n) volno[volnoDruh(n)]++; });
+    return { jmeno: r.jmeno, trasy: [...trasy], prijem: prijemPns + x.eonDny * EON_PRIJEM_ZA_DEN + prijemVelka, pns: x.pnsDny, eon: x.eonDny, velka: x.jizdy, km: x.km + x.pnsKm, odmena: x.odmena, mzda: +r.mesicniMzda || 0, volno,
       hlaseni: (state.incidenty || []).filter(i => String(i.driverId) === String(r.id) && String(i.datum).startsWith(mesic)).length };
-  }).filter(x => x.pns || x.eon || x.velka || x.mzda || x.hlaseni);
+  }).filter(x => x.pns || x.eon || x.velka || x.mzda || x.hlaseni || x.volno.dovolena || x.volno.nemoc || x.volno.jine);
+  const bezRidice = dny.reduce((s, iso) => s + PNS_ROUTES.filter(route => { const e = efektivniTrasaDen(route, iso); return !e.nejelo && !e.ridic && e.zastupZa; }).length, 0);
   const b = businessData(mesic, false);
   const objizdky = vicenakladyObjizdekMesic(y, m - 1, new Date(y, m, 0).getDate()).sumVicenaklad;
   const bezOdmeny = PNS_ROUTES.filter(r => !(+(state.pnsRouteConfig[r] || {}).odmenaRidiceZaDen > 0));
   const fakturace = [['📰 PNS (trasy včetně objížděk)', b.radky[2].p], ['🚐 Eon', b.radky[3].p], ['🚚 Velká doprava CZ', b.radky[0].p], ['🌍 Velká doprava EU', b.radky[1].p]];
-  return { y, m, mesic, nazev: `${EON_MESICE[m - 1]} ${y}`, ridici, b, objizdky, bezOdmeny, fakturace, odmeny: ridici.reduce((s, x) => s + x.odmena, 0) };
+  return { y, m, mesic, nazev: `${EON_MESICE[m - 1]} ${y}`, ridici, b, objizdky, bezOdmeny, bezRidice, fakturace, odmeny: ridici.reduce((s, x) => s + x.odmena, 0) };
 }
+const volnoBunka = (v) => Object.entries(VOLNO_DUVODY).filter(([k]) => v[k]).map(([k, d]) => `${d.ik} ${v[k]}`).join(' · ') || '—';
 function uzaverkaTabulka(u) {
-  return `<table class="data-table"><thead><tr><th>Řidič</th><th>Trasy</th><th style="text-align:right">Příjem (fakturace)</th><th style="text-align:right">PNS dní</th><th style="text-align:right">Eon dní</th><th style="text-align:right">Velká jízd</th><th style="text-align:right">km</th><th style="text-align:right">Odměna za jízdy</th><th style="text-align:right">Měsíční mzda</th><th style="text-align:right">Hlášení</th></tr></thead><tbody>
-    ${u.ridici.map(x => `<tr><td><b>${escH(x.jmeno)}</b></td><td style="font-size:12.5px;">${x.trasy.join(', ') || '—'}</td><td style="text-align:right"><b>${x.prijem ? kcFmt(Math.round(x.prijem)) : '—'}</b></td><td style="text-align:right">${x.pns || '—'}</td><td style="text-align:right">${x.eon || '—'}</td><td style="text-align:right">${x.velka || '—'}</td><td style="text-align:right">${x.km ? Math.round(x.km).toLocaleString('cs-CZ') : '—'}</td><td style="text-align:right"><b>${x.odmena ? kcFmt(Math.round(x.odmena)) : '—'}</b></td><td style="text-align:right">${x.mzda ? kcFmt(x.mzda) : '—'}</td><td style="text-align:right">${x.hlaseni || '—'}</td></tr>`).join('') || '<tr><td colspan="10">Za tento měsíc zatím nic.</td></tr>'}
-    <tr style="font-weight:700;"><td>CELKEM</td><td></td><td style="text-align:right">${kcFmt(Math.round(u.ridici.reduce((s, x) => s + x.prijem, 0)))}</td><td></td><td></td><td></td><td></td><td style="text-align:right">${kcFmt(Math.round(u.odmeny))}</td><td></td><td></td></tr></tbody></table>`;
+  return `<table class="data-table"><thead><tr><th>Řidič</th><th>Trasy</th><th style="text-align:right">Příjem (fakturace)</th><th style="text-align:right">PNS dní</th><th style="text-align:right">Eon dní</th><th style="text-align:right">Velká jízd</th><th style="text-align:right">km</th><th style="text-align:right">Odměna za jízdy</th><th style="text-align:right">Měsíční mzda</th><th style="text-align:right">Volno (dní)</th><th style="text-align:right">Hlášení</th></tr></thead><tbody>
+    ${u.ridici.map(x => `<tr><td><b>${escH(x.jmeno)}</b></td><td style="font-size:12.5px;">${x.trasy.join(', ') || '—'}</td><td style="text-align:right"><b>${x.prijem ? kcFmt(Math.round(x.prijem)) : '—'}</b></td><td style="text-align:right">${x.pns || '—'}</td><td style="text-align:right">${x.eon || '—'}</td><td style="text-align:right">${x.velka || '—'}</td><td style="text-align:right">${x.km ? Math.round(x.km).toLocaleString('cs-CZ') : '—'}</td><td style="text-align:right"><b>${x.odmena ? kcFmt(Math.round(x.odmena)) : '—'}</b></td><td style="text-align:right">${x.mzda ? kcFmt(x.mzda) : '—'}</td><td style="text-align:right; white-space:nowrap;">${volnoBunka(x.volno)}</td><td style="text-align:right">${x.hlaseni || '—'}</td></tr>`).join('') || '<tr><td colspan="11">Za tento měsíc zatím nic.</td></tr>'}
+    <tr style="font-weight:700;"><td>CELKEM</td><td></td><td style="text-align:right">${kcFmt(Math.round(u.ridici.reduce((s, x) => s + x.prijem, 0)))}</td><td></td><td></td><td></td><td></td><td style="text-align:right">${kcFmt(Math.round(u.odmeny))}</td><td></td><td></td><td></td></tr></tbody></table>`;
 }
 function renderUzaverkaKarta() {
   const u = uzaverkaData(uzaverkaMesic()), kc = (n) => kcFmt(Math.round(n));
@@ -4149,7 +4602,8 @@ function renderUzaverkaKarta() {
       </div>
       ${u.bezOdmeny.length ? `<p style="font-size:12.5px; color:var(--amber); margin-bottom:6px;">⚠ Trasy bez nastavené odměny řidiče (jejich dny se do odměny nepočítají): ${u.bezOdmeny.join(', ')}</p>` : ''}
       ${u.b.bezFinanci ? `<p style="font-size:12.5px; color:var(--amber); margin-bottom:6px;">⚠ ${u.b.bezFinanci}× jízda velké dopravy bez vyplněných financí.</p>` : ''}
-      ${uzaverkaTabulka(u)}
+      ${u.bezRidice ? `<p style="font-size:12.5px; color:var(--amber); margin-bottom:6px;">⚠ ${u.bezRidice}× trasa bez řidiče (volno bez zástupu) — nepočítá se do ničí odměny. Doplň zástup v Dovolené a nemoci.</p>` : ''}
+      <div style="overflow-x:auto;">${uzaverkaTabulka(u)}</div>
       ${renderPnsPrijmyTrasy(u.mesic, false, true)}
       <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:12px;">
         <button class="btn btn-ghost btn-sm" onclick="tiskEonMesic(${u.y}, ${u.m - 1})">🚐 Výkaz Eon pro plátce</button>
@@ -4164,7 +4618,7 @@ window.uzaverkaNastav = function (m) {
 };
 window.exportUzaverkyCSV = function () {
   const u = uzaverkaData(uzaverkaMesic());
-  const rows = [['Řidič', 'Trasy', 'Příjem (fakturace) Kč', 'PNS dní', 'Eon dní', 'Velká jízd', 'km', 'Odměna za jízdy Kč', 'Měsíční mzda Kč', 'Hlášení'], ...u.ridici.map(x => [x.jmeno, x.trasy.join(' '), Math.round(x.prijem), x.pns, x.eon, x.velka, Math.round(x.km), Math.round(x.odmena), x.mzda || '', x.hlaseni])];
+  const rows = [['Řidič', 'Trasy', 'Příjem (fakturace) Kč', 'PNS dní', 'Eon dní', 'Velká jízd', 'km', 'Odměna za jízdy Kč', 'Měsíční mzda Kč', 'Hlášení', 'Dovolená dní', 'Nemoc dní', 'Jiné volno dní'], ...u.ridici.map(x => [x.jmeno, x.trasy.join(' '), Math.round(x.prijem), x.pns, x.eon, x.velka, Math.round(x.km), Math.round(x.odmena), x.mzda || '', x.hlaseni, x.volno.dovolena, x.volno.nemoc, x.volno.jine])];
   const csv = rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(';')).join('\n');
   downloadFile(`uzaverka-${u.mesic}.csv`, 'text/csv;charset=utf-8;', String.fromCharCode(0xFEFF) + csv);
 };
@@ -4278,8 +4732,14 @@ function renderMalaDopravaCalendar(year, month) {
     let barva = 'var(--border-c)', bg = 'var(--panel)';
     if (pocetVyjimek > 0) { barva = 'var(--amber)'; bg = 'rgba(245,158,11,0.08)'; }
 
-    cells += `<div class="cal-cell" style="min-height:56px; cursor:pointer; border-color:${barva}; background:${bg}; ${isToday?'box-shadow:0 0 0 2px var(--purple);':''}" onclick="openMalaDopravaDen('${iso}')" title="${pocetVyjimek>0?pocetVyjimek+' výjimek · ':''}zisk ${zisk.toLocaleString('cs-CZ')} Kč">
-      <span class="cal-daynum">${d}</span>
+    // trasy, kde ten den platí volno (zástup), a z nich ty bez řidiče
+    const volne = PNS_ROUTES.map(r => ({ r, e: efektivniTrasaDen(r, iso) })).filter(x => x.e.zastupZa && !x.e.nejelo);
+    const bezRidice = volne.filter(x => !x.e.ridic);
+    if (bezRidice.length) barva = 'var(--red)';
+    const volnoPopis = volne.map(x => `${x.r}: ${x.e.ridic || 'nikdo'} za ${x.e.zastupZa}`).join(', ');
+
+    cells += `<div class="cal-cell" style="min-height:56px; cursor:pointer; border-color:${barva}; background:${bg}; ${isToday?'box-shadow:0 0 0 2px var(--purple);':''}" onclick="openMalaDopravaDen('${iso}')" title="${pocetVyjimek>0?pocetVyjimek+' výjimek · ':''}${volne.length ? 'volno — ' + hAttr(volnoPopis) + ' · ' : ''}zisk ${zisk.toLocaleString('cs-CZ')} Kč">
+      <span class="cal-daynum">${d}${volne.length ? ' 🌴' : ''}</span>
       <span class="cal-tag" style="color:${pocetVyjimek>0?barva:'var(--muted)'};">${pocetVyjimek>0 ? pocetVyjimek+' výj.' : zisk.toLocaleString('cs-CZ')+' Kč'}</span>
     </div>`;
   }
@@ -4450,6 +4910,7 @@ window.openMalaDopravaDen = function(iso) {
         const cfg = state.pnsRouteConfig[route];
         const maVyjimku = !!vyjimky[route];
         const eff = efektivniTrasaDen(route, iso);
+        const pravidlo = ridicTrasyDen(route, iso);   // kdo by jel bez ruční výjimky (stálý řidič, nebo zástup za volno)
         const cenaInfo = cfg.cenovyModel === 'pausal'
           ? `paušál ${cfg.pausalZaDen||0} Kč/den`
           : `${cfg.cenaZaKm||0} Kč/km × ${cfg.kmZaDen||0} km`;
@@ -4461,7 +4922,7 @@ window.openMalaDopravaDen = function(iso) {
               <div style="font-size:10.5px; color:var(--dim);">${cenaInfo}</div>
             </div>
             <div style="flex:1; font-size:12.5px; color:var(--ice);">
-              👷 ${eff.ridic || '— bez stálého řidiče —'}
+              👷 ${eff.ridic || (eff.zastupZa ? '<span style="color:var(--red);">— bez zástupu —</span>' : '— bez stálého řidiče —')}${eff.zastupZa ? ` <span style="color:var(--muted);">· za ${escH(eff.zastupZa)} 🌴</span>` : ''}
               ${eff.objizdkaKm>0 ? `<span style="color:var(--amber);"> · +${eff.objizdkaKm} km objížďka${cfg.cenovyModel!=='pausal' ? ' (+'+(eff.objizdkaKm*(+cfg.cenaZaKm||0)).toLocaleString('cs-CZ')+' Kč)' : ''}</span>` : ''}
               ${eff.kmSkutecne > 0 ? `<span style="color:var(--ice);"> · najeto ${eff.kmSkutecne} km (tachometr ${(+vyjimky[route].tachOd).toLocaleString('cs-CZ')} → ${(+vyjimky[route].tachDo).toLocaleString('cs-CZ')}${vyjimky[route].vozidlo ? ', ' + escH(vyjimky[route].vozidlo) : ''})</span>` : ''}
               ${eff.nejelo ? `<span style="color:var(--red);"> · nejelo</span>` : ''}
@@ -4473,7 +4934,7 @@ window.openMalaDopravaDen = function(iso) {
               <div class="form-row" style="margin-bottom:0; flex:1; min-width:140px;">
                 <label style="font-size:11px;">Řidič (zástup)</label>
                 <select class="mala-edit-ridic" data-route="${route}">
-                  <option value="">— stálý (${cfg.stalyRidic||'nenastaven'}) —</option>
+                  <option value="">${pravidlo.zastupZa ? `— podle volna (${escH(pravidlo.ridic || 'bez zástupu')}) —` : `— stálý (${cfg.stalyRidic||'nenastaven'}) —`}</option>
                   ${state.ridici.map(r => `<option value="${r.jmeno}" ${vyjimky[route]&&vyjimky[route].ridic===r.jmeno?'selected':''}>${r.jmeno}</option>`).join('')}
                 </select>
               </div>
@@ -5330,6 +5791,7 @@ const NAPOVEDA_MENU = {
   'velka-eu': ['Velká doprava EU', 'Zahraniční jízdy se ziskovostí a exportem, plus karta Linky pro mezinárodní trasy.', '„+ Nová jízda"; vykládek můžeš přidat víc tlačítkem „+ Další vykládka".'],
   'mala-doprava': ['Malá doprava (PNS)', '15 tras PNS: kalendář měsíce, ceny, odměny, objížďky, mapa tras a export k fakturaci.', 'Klik na číslo trasy nastaví cenu a zastávky; klik na den v kalendáři zapíše výjimku (objížďka, zástup, nejelo).'],
   'terminy': ['Hlídač termínů', 'Termíny, které nesmíš zapomenout (fakturace PNS, jednorázové akce), s upozorněním předem.', '„+ Nový termín"; hotovo je „✓ Splněno" (měsíční termín se posune na další měsíc).'],
+  'volno': ['Dovolená a nemoc', 'Kdo má volno a kdo ho zastupuje: přehled, kalendář volna a počty dní za rok.', '„+ Zapsat volno": řidič, od–do a zástup. Appka ho na trasách dosadí sama.'],
   'reporty': ['Reporty', 'Ziskovost a nákladovost vozidel, skutečná spotřeba proti normě.', 'Vyber měsíc nahoře, export do CSV je tlačítkem vedle.'],
   'fakturace': ['Podklady k fakturaci', 'Dokončené zakázky připravené k fakturaci.', 'Zkontroluj částky a vyfakturuj; export podle potřeby.']
 };

@@ -265,6 +265,7 @@ input, select, textarea { font-family: inherit; }
 .bell-dot { position: absolute; top: -6px; right: -6px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--red); color: #fff; font-size: 11px; font-weight: 700; line-height: 18px; text-align: center; }
 .bell-dot[hidden] { display: none; }
 .bell-dot.inline { position: static; display: inline-block; margin-left: 6px; }
+.bell-dot.inline[hidden] { display: none; }
 .bell-panel { position: absolute; right: 0; top: calc(100% + 10px); width: min(420px, 90vw); max-height: 70vh; overflow-y: auto; background: var(--panel); border: 1px solid var(--border-c); border-radius: var(--radius); box-shadow: 0 20px 50px rgba(0,0,0,0.5); padding: 14px 16px; z-index: 80; }
 .bell-panel h4 { margin: 0 0 10px; font-size: 14px; }
 .bell-item { display: flex; gap: 12px; padding: 8px 0; border-top: 1px solid var(--border-c); font-size: 13px; line-height: 1.45; }
@@ -651,6 +652,8 @@ table.data-table {
 .bell-btn .bell-ic { color: var(--amber); }
 @media (max-width: 1100px) { .bell-text { display: none; } .topbar-cas #casDatum { display: none; } }
 @media (max-width: 700px) { .topbar-cas #casPocasi { display: none; } }
+/* na telefonu by hodiny vytlačily zvoneček mimo obrazovku (čas má telefon ve stavovém řádku) */
+@media (max-width: 500px) { .topbar { padding-left: 14px; padding-right: 14px; gap: 10px; } .topbar-cas { display: none; } }
 
 /* asistentka: video tvář a hlas */
 .asist-btn { display: flex; align-items: center; gap: 10px; padding: 5px 16px 5px 5px; }
