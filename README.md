@@ -50,7 +50,8 @@ Majitel vidí a spravuje **všechna** data, řidič vidí jen svoje jízdy a tan
   něj otevře ten den v Malé dopravě a označí hlášení za přečtené.
 - **Dovolená a nemoc** (menu majitele, kolekce `nepritomnosti`): volno řidiče se zapíše jednou (od–do, zástup pro
   každou jeho trasu). Do kalendáře se nic nezapisuje — kdo který den jede, appka dopočítá (`efektivniTrasaDen`), ruční
-  výjimka dne má přednost a smazáním volna se vše vrátí. Řidič od serveru dostane jen vlastní volno a trasy, na kterých
+  výjimka dne má přednost a smazáním volna se vše vrátí. Vedoucí dopravy dostane pro „Malá doprava dnes" jen stálé řidiče, ruční zástupy a termíny volna
+  (viz `projekceProDispecera`). Řidič od serveru dostane jen vlastní volno a trasy, na kterých
   zastupuje, a může na nich hlásit km. Důvod a poznámku vidí jen majitel.
 - **Novinky**: pole `UPDATES` v `app.js` (zvoneček u majitele); nejnovější záznam se majiteli ukazuje nahoře na hlavní stránce.
 - **Vícenáklady z objížděk k fakturaci**: v Malé dopravě je karta se souhrnem za zobrazený měsíc — po trasách km

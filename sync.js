@@ -10,6 +10,7 @@
 
 const STORAGE_KEY = 'vondrasek_app_v3';   // kopie dat v prohlížeči (v1/v2 = starší verze bez serveru)
 const SESSION_KEY = 'vondrasek_session_v3';
+const VERZE_KOPIE = 2;   // zvýšit, když server začne některé roli posílat starší záznamy, které dřív neposílal
 
 const SYNC_POLE = ['jizdy', 'tankovani', 'vozidla', 'ridici', 'zakazky', 'hlaseniObjizdek', 'terminy', 'linky', 'incidenty', 'nepritomnosti'];   // seznamy záznamů s číselným id
 const SYNC_MAPY = ['malaDoprava', 'pnsRouteConfig', 'eonDny'];             // záznamy podle klíče (datum / číslo trasy / měsíc Eonu)
@@ -52,13 +53,14 @@ function nactiKopii() {
       // kopie ze starší verze appky ještě nezná některou kolekci — stáhne se znovu od začátku, ať se její záznamy nepřeskočí.
       // Její otisk se zahodí, aby chybějící pole v kopii nikdy nevypadalo jako smazané záznamy (a neposlalo se mazání).
       SYNC_VSE.forEach(k => { if (c.state[k] === undefined) { delete sync.snapshot[k]; sync.since = 0; } });
+      if (c.verze !== VERZE_KOPIE) sync.since = 0;
       return c.state;
     }
   } catch {}
   return null;
 }
 function ulozKopii() {
-  try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ state, since: sync.since, snapshot: sync.snapshot })); } catch (e) { /* plné úložiště — data jsou beztak na serveru */ }
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ state, since: sync.since, snapshot: sync.snapshot, verze: VERZE_KOPIE })); } catch (e) { /* plné úložiště — data jsou beztak na serveru */ }
 }
 
 const state = nactiKopii() || novyPrazdnyStav();

@@ -935,7 +935,7 @@ function renderPrehledProvozu() {
 // Nejnovější záznam se ukazuje majiteli nahoře na hlavní stránce; volitelné `sekce` k němu přidá tlačítko „Vyzkoušet".
 // ==========================================================
 const UPDATES = [
-  { id: 46, datum: '2026-12-17', sekce: 'volno', text: '🌴 Dovolená a nemoc: volno řidiče a zástup zapíšeš jednou za celé období a appka zástup sama dosadí do přehledu dne, kalendáře i uzávěrky; zástup to vidí v mobilu. A poslední novinku teď najdeš vždy tady nahoře.' },
+  { id: 46, datum: '2026-12-17', sekce: 'volno', text: '🌴 Dovolená a nemoc: volno řidiče a zástup zapíšeš jednou za celé období a appka zástup sama dosadí do přehledu dne, kalendáře i uzávěrky; zástup to vidí v mobilu. A poslední novinku teď najdeš vždy tady nahoře. Vedoucí dopravy už vidí v „Malá doprava dnes" správné řidiče.' },
   { id: 45, datum: '2026-12-04', text: 'Měsíční uzávěrka: u každého řidiče jsou teď trasy a příjem (co Jarda za něj fakturuje) a pod tabulkou řidičů je přehled příjmů po trasách PNS.' },
   { id: 44, datum: '2026-12-04', text: 'Příjmy podle tras PNS: nová tabulka v Malé dopravě i v Kompletním přehledu — u každé trasy stálý řidič, cena (paušál nebo Kč/km × km), odjeté dny, příjem do dneška, plán k fakturaci za měsíc a zisk; plus Eon a celkem.' },
   { id: 43, datum: '2026-12-04', text: 'Malá doprava PNS: u všech 15 tras jsou nastavené ceny, které Jarda fakturuje (Kč za km, nebo denní paušál), a km trasy za den. Příjmy, zisk a uzávěrka se tak počítají podle skutečných sazeb.' },
@@ -2036,6 +2036,7 @@ window.otevritHlaseniVMaleDoprave = function(id) {
   const h = state.hlaseniObjizdek.find(x => x.id === id);
   if (!h) return;
   if (h.stav !== 'precteno') { h.stav = 'precteno'; saveState(); }
+  if (state.role !== 'owner') { renderSection('dashboard'); return; }   // Malou dopravu (ceny, náklady) otevírá jen majitel
   document.querySelector('.nav-item[data-section="mala-doprava"]').click();
   openMalaDopravaDen(h.datum);
 };

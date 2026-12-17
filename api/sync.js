@@ -60,7 +60,7 @@ async function ctiZmeny(req, res, q, rel) {
     : rel.role === 'dispecer'
     // Vedoucí dopravy vidí jízdy/tankování/hlášení objížděk za VŠECHNY řidiče (bez financí), ne jen svoje.
     ? await q(`SELECT coll, id, data, deleted, seq FROM vnd_records
-               WHERE seq > $1 AND (coll IN ('vozidla', 'ridici', 'linky', 'jizdy', 'tankovani', 'hlaseniObjizdek') OR (coll = 'eonDny' AND $2::boolean)
+               WHERE seq > $1 AND (coll IN ('vozidla', 'ridici', 'linky', 'jizdy', 'tankovani', 'hlaseniObjizdek', 'pnsRouteConfig', 'malaDoprava', 'nepritomnosti') OR (coll = 'eonDny' AND $2::boolean)
                                    OR (coll = 'incidenty' AND data->>'zapsalId' = $3))
                ORDER BY seq LIMIT ` + STRANKA, [since, jeEon, String(rel.driverId)])
     : await q(`SELECT coll, id, data, deleted, seq FROM vnd_records
