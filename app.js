@@ -325,7 +325,7 @@ const SECTIONS = {
   'ai-chatbot': { title: 'Náborový chatbot', render: () => cs('Fáze 2 · 2026','💬','Náborový chatbot','Chatbot na webu, který odpovídá řidičům na typické dotazy.',['Rule-based logika','FAQ o mzdě a trasách','Sběr kontaktů','Předání náboráři']) },
   'ai-marketing':{ title: 'Marketing pomocník', render: () => cs('Fáze 2 · 2026','🤖','Marketing pomocník','Šablony příspěvků, inzerátů a měsíčních reportů.',['Šablony pro FB / LinkedIn','Šablony inzerátů','Měsíční report','Doporučení podle dat']) },
   dispecink:    { title: 'AI dispečink', render: () => cs('Fáze 3 · 2027','🧭','AI dispečink','Návrhy optimálního přiřazení vozidel a tras.',['Optimalizace tras','Přiřazení vozidel','Vytížení flotily','Snížení prázdných km']) },
-  kalkulace:    { title: 'Automatické kalkulace', render: () => cs('Fáze 3 · 2027','🧮','Automatické kalkulace','Předběžný výpočet ceny přepravy.',['Kalkulátor ceny','Podle vzdálenosti','Podle typu nákladu','Podle sezóny']) },
+  kalkulace:    { title: 'Kalkulace ceny', render: () => renderKalkulace(), after: () => bindKalkulace() },
   whatsapp:     { title: 'WhatsApp asistent', render: () => cs('Fáze 3 · 2027','📱','WhatsApp asistent','Komunikace s klienty a řidiči přes WhatsApp.',['Notifikace klientům','Komunikace s řidiči','Automatické odpovědi','Napojení na poptávky']) },
   hlas:         { title: 'Hlasový asistent', render: () => cs('Fáze 3 · 2027','🎙️','Hlasový asistent','Hlasové zadávání poptávek a dotazů.',['Hlasové ovládání','Přepis hovorů','Automatická evidence','Pro dispečink']) },
   integrace:    { title: 'Napojení na systémy', render: () => cs('Fáze 3 · 2027','🔗','Napojení na systémy','Propojení s účetnictvím, GPS a burzami nákladů.',['Účetní systémy','GPS jednotky','Tankovací karty','Burzy nákladů']) },
@@ -935,6 +935,7 @@ function renderPrehledProvozu() {
 // Nejnovější záznam se ukazuje majiteli nahoře na hlavní stránce; volitelné `sekce` k němu přidá tlačítko „Vyzkoušet".
 // ==========================================================
 const UPDATES = [
+  { id: 47, datum: '2026-12-23', sekce: 'kalkulace', text: '🧮 Kalkulace ceny: zadej odkud, kam a auto — appka spočítá kilometry, náklady a doporučenou cenu. Najdeš ji v menu pod Zakázkami.' },
   { id: 46, datum: '2026-12-17', sekce: 'volno', text: '🌴 Dovolená a nemoc: volno řidiče a zástup zapíšeš jednou za celé období a appka zástup sama dosadí do přehledu dne, kalendáře i uzávěrky; zástup to vidí v mobilu. A poslední novinku teď najdeš vždy tady nahoře. Vedoucí dopravy už vidí v „Malá doprava dnes" správné řidiče.' },
   { id: 45, datum: '2026-12-04', text: 'Měsíční uzávěrka: u každého řidiče jsou teď trasy a příjem (co Jarda za něj fakturuje) a pod tabulkou řidičů je přehled příjmů po trasách PNS.' },
   { id: 44, datum: '2026-12-04', text: 'Příjmy podle tras PNS: nová tabulka v Malé dopravě i v Kompletním přehledu — u každé trasy stálý řidič, cena (paušál nebo Kč/km × km), odjeté dny, příjem do dneška, plán k fakturaci za měsíc a zisk; plus Eon a celkem.' },
@@ -5782,6 +5783,7 @@ if (state.role) showApp();
 
 // Nápověda v menu: po najetí myší na položku se vedle ní ukáže bublina, o čem stránka je a jak na ni
 const NAPOVEDA_MENU = {
+  'kalkulace': ['Kalkulace ceny', 'Kolik tě zakázka bude stát a za kolik ji nabídnout.', 'Zadej Odkud a Kam, „Spočítat km z mapy", vyber auto a marži. Výsledek uložíš jako zakázku nebo zkopíruješ pro klienta.'],
   'dashboard': ['Kompletní přehled', 'Hlavní stránka: dnešní shrnutí, termíny, cashflow a ziskovost, počty jízd, mapa tras, hlášení od řidičů a upozornění.', 'Stačí ji otevřít — čísla se doplňují sama, jak se zapisuje. Klik na řádek přehledu otevře detail.'],
   'jizdy': ['Evidence jízd', 'Všechny jízdy velké i malé dopravy s filtrem podle druhu dopravy a měsíce.', 'Nová jízda: „+ Nová jízda" nahoře. U jízdy 💰 Finance zadá fakturaci a náklady, 🗺️ ukáže mapu trasy.'],
   'tankovani': ['Tankování', 'Záznamy o tankování: litry, cena, stav tachometru a automaticky spočítaná spotřeba.', '„+ Nové tankování", zadej stav tachometru a nech zaškrtnuté „do plné nádrže" — spotřeba se spočítá sama.'],
