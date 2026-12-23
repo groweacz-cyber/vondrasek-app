@@ -742,16 +742,22 @@ button.badge:active { background: var(--card-hover); }
 
 /* grafy nad měsíční uzávěrkou */
 :root { --graf1: #257de0; --graf2: #f47230; --graf3: #00b894; --graf4: #f2a600; }
-.grafy-karta { max-width: 780px; margin-bottom: 20px; padding-top: 14px; padding-bottom: 14px; }
+.grafy-karta { margin-bottom: 20px; padding-top: 14px; padding-bottom: 14px; }
 .grafy-karta h3 { margin-bottom: 10px; }
 .grafy { display: grid; grid-template-columns: minmax(0, 9fr) minmax(0, 11fr); gap: 20px; }
 .grafy h4 { font-size: 13px; margin-bottom: 2px; }
 .graf-popis { font-size: 11.5px; color: var(--muted); line-height: 1.35; margin-bottom: 8px; }
-.grafy svg { display: block; width: 100%; height: auto; }
+.grafy svg, .graf-trasy svg { display: block; width: 100%; height: auto; }
+.grafy > div > svg { max-width: 400px; }
+.graf-trasy { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--border-c); }
+.graf-trasy h4 { font-size: 13px; margin-bottom: 2px; }
+.graf-klic { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 11.5px; margin-bottom: 6px; }
+.graf-posun { overflow-x: auto; }
+.graf-posun svg { min-width: 720px; }
 .graf-kolac { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
 .graf-kolac svg { flex: 0 0 120px; width: 120px; }
 .graf-legenda { flex: 1 1 150px; display: flex; flex-direction: column; gap: 5px; font-size: 11.5px; line-height: 1.35; }
 .graf-castka { padding-left: 16px; }
 .graf-tecka { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; }
 @media (max-width: 700px) { .grafy { grid-template-columns: minmax(0, 1fr); } }
-@media print { .grafy svg, .graf-tecka { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
+@media print { .graf-posun svg { min-width: 0; } .grafy svg, .graf-trasy svg, .graf-tecka { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
