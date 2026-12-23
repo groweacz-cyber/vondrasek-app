@@ -28,7 +28,10 @@ const SCHEMA = [
   'CREATE TABLE IF NOT EXISTS vnd_receipts (tank_id text PRIMARY KEY, data text NOT NULL, ver bigint NOT NULL)',
   `CREATE TABLE IF NOT EXISTS vnd_attempts (
      key text PRIMARY KEY, fails int NOT NULL DEFAULT 0, locked_until timestamptz,
-     updated_at timestamptz NOT NULL DEFAULT now())`
+     updated_at timestamptz NOT NULL DEFAULT now())`,
+  `CREATE TABLE IF NOT EXISTS vnd_history (
+     n bigserial PRIMARY KEY, at timestamptz NOT NULL DEFAULT now(), subject text NOT NULL, role text NOT NULL, name text NOT NULL,
+     coll text NOT NULL, rec_id text NOT NULL, action text NOT NULL, context jsonb, changes jsonb, total int NOT NULL DEFAULT 0)`
 ];
 
 async function db() {

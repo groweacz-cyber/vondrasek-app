@@ -1,6 +1,7 @@
 // POST /api/pin  { target: 'owner' | '<id řidiče>', pin: '1234' }   (jen majitel)
 const { db } = require('./_lib/db');
 const { vyzadujRelaci, otisk, novyToken, nastavCookie } = require('./_lib/auth');
+const { zapisHistorii } = require('./_lib/historie');
 
 module.exports = async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
@@ -22,6 +23,10 @@ module.exports = async (req, res) => {
          ON CONFLICT (subject) DO UPDATE SET pin_fp = EXCLUDED.pin_fp, ver = vnd_access.ver + 1, must_change = false, updated_at = now()
          RETURNING ver`, [subject, otisk(String(pin))]);
       const out = { ok: true };
+      // do historie jen to, že se PIN změnil (a komu), nikdy PIN samotný
+      const komu = target === 'owner' ? [] : await q(`SELECT data->>'jmeno' AS jmeno FROM vnd_records WHERE coll = 'ridici' AND id = $1`, [target]);
+      const jmeno = target === 'owner' ? 'majitel' : (komu[0] && komu[0].jmeno) || 'řidič ' + target;
+      await zapisHistorii(q, rel, 'pin', target, { jmeno }, { jmeno, zmena: 'PIN změněn' });
       if (subject === rel.subject) {          // majitel si změnil vlastní PIN -> dostane novou relaci
         out.token = novyToken({ subject, role: 'owner', driverId: null, ver: rows[0].ver });
         nastavCookie(req, res, out.token);

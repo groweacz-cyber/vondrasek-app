@@ -2,6 +2,7 @@
 // POST /api/sync { ops: [{ coll, id, data, receipt? } | { coll, id, del: true }] } -> uloží změny
 const { db } = require('./_lib/db');
 const { vyzadujRelaci } = require('./_lib/auth');
+const { zapisHistorii } = require('./_lib/historie');
 const { KOLEKCE, RIDIC_PISE, MAX_ZAZNAM, MAX_FOTKA, projekceProRidice, projekceProDispecera, jeObjekt } = require('./_lib/data');
 
 const STRANKA = 3000;
@@ -130,6 +131,7 @@ async function aplikujHlaseniObjizdky(q, rel, data) {
   await q(`INSERT INTO vnd_records (coll, id, data, deleted, seq, updated_by) VALUES ('malaDoprava', $1, $2::jsonb, false, nextval('vnd_rev'), $3)
            ON CONFLICT (coll, id) DO UPDATE SET data = EXCLUDED.data, deleted = false, seq = nextval('vnd_rev'), updated_by = EXCLUDED.updated_by, updated_at = now()`,
     [datum, JSON.stringify(novyDen), rel.subject]);
+  await zapisHistorii(q, rel, 'malaDoprava', datum, denRows.length ? den : null, novyDen);
   return varovaniKm;
 }
 
@@ -188,6 +190,7 @@ async function ulozZmeny(req, res, q, rel) {
                  WHERE coll = $1 AND id = $2`, [o.coll, o.id, rel.subject]);
         if (o.coll === 'ridici') await q('DELETE FROM vnd_access WHERE subject = $1', ['driver:' + o.id]);
         if (o.coll === 'tankovani') await q('DELETE FROM vnd_receipts WHERE tank_id = $1', [o.id]);
+        if (staryData) await zapisHistorii(q, rel, o.coll, o.id, staryData, null);
         vysledky[i] = { coll: o.coll, id: o.id, ok: true };
         continue;
       }
@@ -226,6 +229,7 @@ async function ulozZmeny(req, res, q, rel) {
       await q(`INSERT INTO vnd_records (coll, id, data, deleted, seq, updated_by) VALUES ($1, $2, $3::jsonb, false, nextval('vnd_rev'), $4)
                ON CONFLICT (coll, id) DO UPDATE SET data = EXCLUDED.data, deleted = false, seq = nextval('vnd_rev'),
                  updated_by = EXCLUDED.updated_by, updated_at = now()`, [o.coll, o.id, JSON.stringify(data), rel.subject]);
+      await zapisHistorii(q, rel, o.coll, o.id, staryData, data);
 
       if (o.coll === 'hlaseniObjizdek' && !jeMajitel) {
         const varovani = await aplikujHlaseniObjizdky(q, rel, data);

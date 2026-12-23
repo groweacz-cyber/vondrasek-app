@@ -331,6 +331,7 @@ const SECTIONS = {
   integrace:    { title: 'Napojení na systémy', render: () => cs('Fáze 3 · 2027','🔗','Napojení na systémy','Propojení s účetnictvím, GPS a burzami nákladů.',['Účetní systémy','GPS jednotky','Tankovací karty','Burzy nákladů']) },
   'reporty-ai': { title: 'Prediktivní reporty', render: () => cs('Fáze 3 · 2027','📈','Prediktivní reporty','Předpovědi vytíženosti a doporučení pro růst.',['Predikce sezónnosti','Vytížení flotily','Doporučení pro růst','Analýza trendů']) },
   reporty:      { title: 'Reporty', render: renderReporty },
+  historie:     { title: 'Historie změn', render: () => renderHistorie(), after: () => bindHistorie() },
   fakturace:    { title: 'Podklady k fakturaci', render: renderFakturace }
 };
 
@@ -935,6 +936,7 @@ function renderPrehledProvozu() {
 // Nejnovější záznam se ukazuje majiteli nahoře na hlavní stránce; volitelné `sekce` k němu přidá tlačítko „Vyzkoušet".
 // ==========================================================
 const UPDATES = [
+  { id: 48, datum: '2026-12-23', sekce: 'historie', text: '🕘 Historie změn: vidíš, kdo, kdy a co upravil nebo smazal, i s původní hodnotou. Počítá se ode dneška.' },
   { id: 47, datum: '2026-12-23', sekce: 'kalkulace', text: '🧮 Kalkulace ceny: zadej odkud, kam a auto — appka spočítá kilometry, náklady a doporučenou cenu. Najdeš ji v menu pod Zakázkami.' },
   { id: 46, datum: '2026-12-17', sekce: 'volno', text: '🌴 Dovolená a nemoc: volno řidiče a zástup zapíšeš jednou za celé období a appka zástup sama dosadí do přehledu dne, kalendáře i uzávěrky; zástup to vidí v mobilu. A poslední novinku teď najdeš vždy tady nahoře. Vedoucí dopravy už vidí v „Malá doprava dnes" správné řidiče.' },
   { id: 45, datum: '2026-12-04', text: 'Měsíční uzávěrka: u každého řidiče jsou teď trasy a příjem (co Jarda za něj fakturuje) a pod tabulkou řidičů je přehled příjmů po trasách PNS.' },
@@ -5783,6 +5785,7 @@ if (state.role) showApp();
 
 // Nápověda v menu: po najetí myší na položku se vedle ní ukáže bublina, o čem stránka je a jak na ni
 const NAPOVEDA_MENU = {
+  'historie': ['Historie změn', 'Kdo, kdy a co v appce upravil — i co tam bylo předtím.', 'Nahoře vyber, čí změny nebo jakou část chceš vidět. „podrobnosti“ ukážou původní a novou hodnotu.'],
   'kalkulace': ['Kalkulace ceny', 'Kolik tě zakázka bude stát a za kolik ji nabídnout.', 'Zadej Odkud a Kam, „Spočítat km z mapy", vyber auto a marži. Výsledek uložíš jako zakázku nebo zkopíruješ pro klienta.'],
   'dashboard': ['Kompletní přehled', 'Hlavní stránka: dnešní shrnutí, termíny, cashflow a ziskovost, počty jízd, mapa tras, hlášení od řidičů a upozornění.', 'Stačí ji otevřít — čísla se doplňují sama, jak se zapisuje. Klik na řádek přehledu otevře detail.'],
   'jizdy': ['Evidence jízd', 'Všechny jízdy velké i malé dopravy s filtrem podle druhu dopravy a měsíce.', 'Nová jízda: „+ Nová jízda" nahoře. U jízdy 💰 Finance zadá fakturaci a náklady, 🗺️ ukáže mapu trasy.'],
