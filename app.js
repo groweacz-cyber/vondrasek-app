@@ -260,7 +260,7 @@ function showApp() {
   posliNotifikaceProUpozorneni();
   nastavStav(sync.stav);
   zacniSynchronizaci();
-  synchronizuj();
+  synchronizuj().then(otevriDenniListZOdkazu);   // odkaz z QR kódu na denním listu objížděk
 }
 // Řidič vidí jen dashboard, jízdy a tankování (vlastní); zbytek menu je zamčený.
 // Při přepnutí zpět na majitele (bez obnovení stránky) se zámek zruší.
@@ -469,6 +469,7 @@ function renderDashboard() {
       <div class="page-actions">
         <button class="btn btn-ghost btn-sm" id="btnDashAddJizda">+ Jízda</button>
         <button class="btn btn-ghost btn-sm" id="btnDashAddTank">+ Tankování</button>
+        ${isOwner || isDispecer ? '<button class="btn btn-primary btn-sm" onclick="openDenniList()">📋 Denní list objížděk</button>' : ''}
         ${!isOwner && !(eonRidic && !mojeTrasy.length && !isDispecer && !((sync.me && sync.me.zastupy) || []).length) ? `<button class="btn btn-ghost btn-sm" id="btnDashAddObjizdka">📣 Km / objížďka</button>` : ''}
         ${isDispecer ? `
         <button class="btn btn-primary btn-sm" id="btnDashAddJizdaZaRidice">🚚 Jízda za řidiče</button>
@@ -936,6 +937,7 @@ function renderPrehledProvozu() {
 // Nejnovější záznam se ukazuje majiteli nahoře na hlavní stránce; volitelné `sekce` k němu přidá tlačítko „Vyzkoušet".
 // ==========================================================
 const UPDATES = [
+  { id: 55, datum: '2026-12-23', text: '📋 Denní list objížděk: vytiskni arch s QR kódem, řidiči do něj napíšou objížďky, po naskenování se otevře zápis za ten den.' },
   { id: 54, datum: '2026-12-23', text: '📊 V zisku po trasách jsou vlevo vidět všechny jízdy velké dopravy. Otazník = u jízdy chybí fakturace.' },
   { id: 53, datum: '2026-12-23', text: '📊 Grafy jsou v jedné řadě a v zisku po trasách je nově i velká doprava.' },
   { id: 52, datum: '2026-12-23', text: '📊 Nový graf „Které trasy PNS vydělávají“: u každé trasy příjem, náklady a zisk, od nejlepší po nejslabší.' },
@@ -4351,7 +4353,7 @@ function renderMalaDoprava() {
   return `
     <div class="page-head">
       <div><h1>📰 Malá doprava — PNS</h1><p>Rozvoz tisku, ${PNS_ROUTES.length} tras. Jezdí se vždy až po půlnoci daného dne: každý den kromě státních svátků a neděle (neděle po svátku se jede).</p></div>
-      <div class="page-actions"><button class="btn btn-ghost btn-sm" onclick="window.print()">🖨️ Tisk / PDF</button><button class="btn btn-ghost btn-sm" onclick="openExportObjizdekModal()">📥 Export objížděk</button></div>
+      <div class="page-actions"><button class="btn btn-ghost btn-sm" onclick="window.print()">🖨️ Tisk / PDF</button><button class="btn btn-ghost btn-sm" onclick="openExportObjizdekModal()">📥 Export objížděk</button><button class="btn btn-primary btn-sm" onclick="openDenniList()">📋 Denní list objížděk</button></div>
     </div>
 
     <div class="card-panel" style="margin-bottom:20px;">
@@ -5178,9 +5180,10 @@ window.openMalaDopravaDen = function(iso) {
       const objKm = +document.querySelector(`.mala-edit-objizdka[data-route="${route}"]`).value || 0;
       const nejelo = document.querySelector(`.mala-edit-nejelo[data-route="${route}"]`).checked;
       const stara = (state.malaDoprava[iso] && state.malaDoprava[iso].vyjimky && state.malaDoprava[iso].vyjimky[route]) || null;
+      const pozn = stara && stara.poznamkaObjizdky && objKm > 0 ? { poznamkaObjizdky: stara.poznamkaObjizdky } : {};
       const extra = (stara && stara.kmSkutecne && !zrusene.has(route)) ? { kmSkutecne: stara.kmSkutecne, tachOd: stara.tachOd, tachDo: stara.tachDo, vozidlo: stara.vozidlo || '' } : {};
       if (ridic || objKm > 0 || nejelo || extra.kmSkutecne) {
-        v[route] = { ridic, objizdkaKm: objKm, nejelo, ...extra };
+        v[route] = { ridic, objizdkaKm: objKm, nejelo, ...extra, ...pozn };
       }
     });
     return v;

@@ -43,6 +43,9 @@ Zdarma a bez klíče (OpenStreetMap). Kompletní přehled a Malá doprava mají 
 
 Tabulka „💶 Příjmy podle tras PNS" (Malá doprava i Kompletní přehled, jen majitel): u každé trasy stálý řidič, cena (paušál, nebo Kč za km × km trasy = Kč za den), dny odjeto z plánu měsíce, km, příjem do dneška, „K fakturaci za měsíc" (plán celého měsíce) a zisk do dneška (když je u trasy nastavená odměna řidiče); řádek Eonu a celkem. Klik na trasu otevře její nastavení. Měsíc v Malé dopravě se přepíná šipkami, v přehledu výběrem u Přehledu provozu.
 
+== DENNÍ LIST OBJÍŽDĚK ==
+Tlačítko „📋 Denní list objížděk" (Kompletní přehled a Malá doprava; majitel a vedoucí dopravy). V okně vybereš den; „🖨️ Tisk listu na tento den" nebo „Na 6 jízdních dnů" vytiskne arch A4 s trasami, jmény řidičů (včetně zástupů), kolonkami Km navíc, Kudy / proč a Podpis a s QR kódem. Řidiči objížďku napíšou rukou; vedoucí dopravy naskenuje QR kód telefonem (přihlásí se PINem, pokud ještě není), otevře se zápis za ten den, opíše km navíc a „Uložit objížďky" je propíše do Malé dopravy. Rukopis se sám nečte, čísla se opisují. Naskenuje-li QR řidič, otevře se mu jeho vlastní hlášení s předvyplněným dnem. Už zapsanou objížďku může smazat jen majitel.
+
 == TRASA 20001+ (EON) ==
 Paušální trasa, kterou jezdí Renata Lišková pondělí–pátek, o státních svátcích ne. Kalendář „Zaškrtni dny, kdy trasa jela" je v Malé dopravě (majitel) a na přehledu Renaty (zadává si dny sama). Příjem od klienta 250 Kč za každý den, výplata řidičce 200 Kč za den, rozdíl je zisk. Tlačítko „🖨️ Tisk / PDF za měsíc" dělá výkaz jízd pro plátce: počet dní, cena 250 Kč za den, celkem k úhradě, bez jména řidiče. Eon se nepočítá do exportů a ziskovosti PNS tras.
 
