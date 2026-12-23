@@ -269,7 +269,7 @@ function applyDriverView(jeRidic) {
   document.querySelectorAll('.nav-item').forEach(item => {
     item.style.opacity = ''; item.style.pointerEvents = '';
     if (jeRidic && !allowed.includes(item.dataset.section)) {
-      item.style.opacity = '0.35'; item.style.pointerEvents = 'none';
+      item.style.opacity = '0.5'; item.style.pointerEvents = 'none';
     }
   });
 }
@@ -367,9 +367,9 @@ function renderDnesKostce() {
   const milnik = (Math.floor(kmCelkem / 10000) + 1) * 10000, predchozi = milnik - 10000;
   const procento = Math.min(100, Math.max(0, (kmCelkem - predchozi) / 10000 * 100));
   const kolemZeme = kmCelkem / 40075;
-  const chip = (ikona, text) => `<div style="flex:1 1 210px; background:rgba(255,255,255,0.07); border-radius:12px; padding:10px 14px; font-size:13px; line-height:1.45;"><div style="font-size:20px; margin-bottom:2px;">${ikona}</div>${text}</div>`;
+  const chip = (ikona, text) => `<div style="flex:1 1 210px; background:var(--card); border:1px solid var(--border-c); border-radius:12px; padding:10px 14px; font-size:13px; line-height:1.45;"><div style="font-size:20px; margin-bottom:2px;">${ikona}</div>${text}</div>`;
   return `
-    <div class="card-panel" style="margin-bottom:20px; background:linear-gradient(135deg, rgba(99,102,241,0.28), rgba(16,185,129,0.16)); border-color:rgba(99,102,241,0.5);">
+    <div class="card-panel" style="margin-bottom:20px; ">
       <div style="display:flex; justify-content:space-between; align-items:flex-end; gap:10px; flex-wrap:wrap; margin-bottom:12px;">
         <div><div style="font-size:22px; font-weight:800;">${pozdrav}, Jardo! ☀️</div>
           <div style="font-size:13px; color:var(--muted);">${dny[dnes.getDay()]} ${dnes.getDate()}. ${dnes.getMonth() + 1}. ${dnes.getFullYear()} · ${jede ? `dnes se jede, ${tras} z ${PNS_ROUTES.length} tras PNS` : `dnes se PNS nejede (${dnyNejedeDuvod(iso)})`}</div></div>
@@ -383,7 +383,7 @@ function renderDnesKostce() {
         ${termin ? chip('⏰', `Nejbližší termín:<br><b>${escH(termin.t.nazev)}</b><br>${termin.dny < 0 ? `po termínu o ${-termin.dny} dní` : termin.dny === 0 ? 'dnes' : `za ${termin.dny} dní`}`) : ''}
       </div>
       <div style="margin-top:14px; font-size:12.5px; color:var(--muted);">🌍 Celkem zapsáno <b style="color:var(--white);">${Math.round(kmCelkem).toLocaleString('cs-CZ')} km</b> — to je ${kolemZeme.toFixed(2).replace('.', ',')}× kolem Země. Do milníku ${milnik.toLocaleString('cs-CZ')} km zbývá ${Math.round(milnik - kmCelkem).toLocaleString('cs-CZ')} km.</div>
-      <div style="margin-top:6px; height:8px; border-radius:99px; background:rgba(255,255,255,0.1); overflow:hidden;"><div style="width:${procento.toFixed(1)}%; height:100%; background:linear-gradient(90deg,#6366f1,#10b981);"></div></div>
+      <div style="margin-top:6px; height:8px; border-radius:99px; background:var(--border-c); overflow:hidden;"><div style="width:${procento.toFixed(1)}%; height:100%; background:var(--purple);"></div></div>
     </div>`;
 }
 
@@ -438,7 +438,7 @@ function renderChybejiciZapisy() {
     <div class="card-panel" style="margin-bottom:20px;">
       <h3>📝 Kdo ještě nezapsal km</h3>
       <p class="csub">Posledních ${dny.length} jízdních dnů PNS (bez dneška): zapsáno <b style="color:var(--white);">${zapsano} z ${ocekavano}</b> (${pct} %). Tlačítko „Připomenout" otevře WhatsApp s hotovou zprávou — odešleš ji sám.</p>
-      <div style="height:8px; border-radius:99px; background:rgba(255,255,255,0.1); overflow:hidden; margin-bottom:12px;"><div style="width:${pct}%; height:100%; background:linear-gradient(90deg,#f59e0b,#10b981);"></div></div>
+      <div style="height:8px; border-radius:99px; background:var(--border-c); overflow:hidden; margin-bottom:12px;"><div style="width:${pct}%; height:100%; background:var(--green);"></div></div>
       ${seznam.length ? `<div style="overflow-x:auto;"><table class="data-table"><thead><tr><th>Řidič</th><th style="text-align:right">Chybí dnů</th><th>Které dny</th><th></th></tr></thead><tbody>${radky}</tbody></table></div>` : '<div class="empty-state"><div class="empty-ic">🎉</div>Všichni mají zapsáno. Paráda!</div>'}
     </div>`;
 }
@@ -539,7 +539,7 @@ function renderDashboard() {
             <div style="
               width:100%; border-radius:6px 6px 0 0;
               height:${d.km > 0 ? Math.max(Math.round((d.km/maxKm)*100), 6) : 3}px;
-              background:${d.km > 0 ? 'linear-gradient(180deg,var(--purple),var(--blue))' : 'var(--card)'};
+              background:${d.km > 0 ? 'var(--purple)' : 'var(--card)'};
               transition: height 0.4s ease;
             "></div>
             <span style="font-size:11px; color:var(--dim); white-space:nowrap;">${d.label}</span>
@@ -989,7 +989,7 @@ const UPDATES = [
 function renderNovinkaKarta() {
   const u = UPDATES.reduce((a, b) => (b.id > a.id ? b : a));
   return `
-    <div class="card-panel" id="novinkaKarta" style="margin-bottom:20px; border-color:var(--purple); background:linear-gradient(135deg, rgba(124,58,237,0.20), rgba(59,130,246,0.10));">
+    <div class="card-panel" id="novinkaKarta" style="margin-bottom:20px; border-color:var(--purple); background:var(--tint);">
       <div style="display:flex; gap:14px; align-items:center; flex-wrap:wrap;">
         <span style="font-size:24px;">🆕</span>
         <div style="flex:1; min-width:220px;">
@@ -1475,7 +1475,7 @@ function renderVolnoKalendar() {
   const bunka = (jmeno, iso) => {
     const n = nepritomnost(jmeno, iso), jede = isDrivingDay(iso);
     const okraj = iso === dnes ? 'outline:2px solid var(--purple);' : '';
-    if (!n) return `<td style="width:22px; height:22px; border-radius:4px; background:rgba(255,255,255,${jede ? '0.05' : '0.015'}); ${okraj}"></td>`;
+    if (!n) return `<td style="width:22px; height:22px; border-radius:4px; background:${jede ? 'var(--card-hover)' : 'var(--card)'}; ${okraj}"></td>`;
     const zast = Object.entries(n.zastupy || {}).filter(([, z]) => z).map(([t, z]) => `${t} → ${z}`).join(', ');
     return `<td onclick="openVolnoModal(${+n.id})" title="${hAttr(`${datumKratce(iso)} ${jmeno}: ${volnoDuvod(n).nazev.toLowerCase()}${zast ? ' (' + zast + ')' : ''}`)}" style="width:22px; height:22px; border-radius:4px; cursor:pointer; background:${volnoDuvod(n).barva}; opacity:${jede ? '1' : '0.35'}; ${okraj}"></td>`;
   };
@@ -1833,7 +1833,7 @@ function renderBusinessKarta() {
   const marze = d.prijmy > 0 ? (d.zisk / d.prijmy * 100).toFixed(1) : '0.0';
   const tlacitko = (k, t) => `<button class="btn ${window._bizMode === k ? 'btn-primary' : 'btn-ghost'} btn-sm" style="padding:3px 10px;" onclick="bizNastav('Mode', '${k}')">${t}</button>`;
   const kratke = ['Velká CZ', 'Velká EU', 'PNS', 'Eon', 'Fixní'];
-  const cPrijmy = '#10b981', cNaklady = '#f87171', cZisk = '#818cf8';
+  const cPrijmy = '#0E9468', cNaklady = '#D9534F', cZisk = '#5B52D6';
   const graf1 = svgSloupce({ kategorie: kratke, serie: [{ nazev: 'Příjmy', barva: cPrijmy, hodnoty: d.radky.map(r => r.p) }, { nazev: 'Náklady', barva: cNaklady, hodnoty: d.radky.map(r => r.c) }] });
   const t = bizTrend(doDneska);
   const graf2 = svgSloupce({ kategorie: t.kat, serie: [{ nazev: 'Příjmy', barva: cPrijmy, hodnoty: t.p }, { nazev: 'Náklady', barva: cNaklady, hodnoty: t.n }, { nazev: 'Zisk', barva: cZisk, hodnoty: t.z }] });
@@ -4170,7 +4170,7 @@ function zakazkaKartaFull(z) {
       <div style="font-weight:800;font-size:16px;color:var(--white);margin-bottom:5px;">${escH(z.klient)}</div>
       <div style="font-size:13px;color:var(--muted);margin-bottom:4px;">📍 ${escH(z.trasa)}</div>
       ${z.poznamka?`<div style="font-size:12px;color:var(--dim);margin-bottom:8px;">📝 ${escH(z.poznamka)}</div>`:''}
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:10px;padding-top:10px;border-top:1px solid rgba(255,255,255,0.08);">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:10px;padding-top:10px;border-top:1px solid var(--border-c);">
         <span style="font-size:16px;font-weight:800;color:var(--white);">${(+z.cena||0).toLocaleString('cs-CZ')} Kč</span>
         <div style="display:flex;gap:6px;">
           <button class="btn btn-ghost btn-sm" onclick="editZakazka(${+z.id})">Upravit</button>
@@ -4353,7 +4353,7 @@ function renderMalaDoprava() {
           const cfg = state.pnsRouteConfig[r];
           const cenaNastavena = cfg.cenovyModel === 'pausal' ? cfg.pausalZaDen > 0 : (cfg.cenaZaKm > 0 && cfg.kmZaDen > 0);
           const nastaveno = cenaNastavena && !!cfg.stalyRidic;
-          return `<button class="badge info" style="font-size:12px; padding:6px 14px; border:none; cursor:pointer; ${!nastaveno?'opacity:0.55;':''}" onclick="openTrasaDetail('${r}')" title="${nastaveno?'Nastaveno':'Zatím bez nastavené ceny — klikni pro nastavení'}">${r}${!nastaveno?' ⚠':''}</button>`;
+          return `<button class="badge info" style="font-size:12px; padding:6px 14px; cursor:pointer; ${!nastaveno?'border-style:dashed;':''}" onclick="openTrasaDetail('${r}')" title="${nastaveno?'Nastaveno':'Zatím bez nastavené ceny — klikni pro nastavení'}">${r}${!nastaveno?' ⚠':''}</button>`;
         }).join('')}
       </div>
     </div>
@@ -4427,11 +4427,11 @@ function renderMalaDoprava() {
       <p class="csub" style="margin-bottom:14px;">Trasy jedou automaticky se stálým řidičem. Klikni na den jen když nastala výjimka — objížďka, zástup, nebo že trasa nejela.</p>
       ${renderMalaDopravaCalendar(year, month)}
       <div style="display:flex; gap:18px; flex-wrap:wrap; margin-top:16px; padding-top:14px; border-top:1px solid var(--border-c); font-size:11.5px; color:var(--muted);">
-        <span><span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--panel);border:1px solid var(--border-c);margin-right:5px;"></span>Normální den (automaticky)</span>
+        <span><span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--panel);border:1px solid var(--outline);margin-right:5px;"></span>Normální den (automaticky)</span>
         <span><span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--amber);margin-right:5px;"></span>Má výjimku</span>
         <span>🌴 někdo má volno</span>
         <span><span style="display:inline-block;width:10px;height:10px;border-radius:3px;border:1px solid var(--red);margin-right:5px;"></span>Trasa bez řidiče</span>
-        <span><span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--card);border:1px solid var(--border-c);opacity:0.4;margin-right:5px;"></span>Nejede se</span>
+        <span><span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--bg);border:1px dashed var(--border-c);margin-right:5px;"></span>Nejede se</span>
       </div>
     </div>
 
@@ -4733,7 +4733,7 @@ function renderMalaDopravaCalendar(year, month) {
     const naklady = vypocetOdhadNakladuDne(iso) + (state.malaDoprava[iso] ? (+state.malaDoprava[iso].nakladyRidic||0)+(+state.malaDoprava[iso].nakladyAuto||0)+(+state.malaDoprava[iso].nakladyOstatni||0) : 0);
     const zisk = prijem - naklady;
 
-    let barva = 'var(--border-c)', bg = 'var(--panel)';
+    let barva = 'var(--outline)', bg = 'var(--panel)';
     if (pocetVyjimek > 0) { barva = 'var(--amber)'; bg = 'rgba(245,158,11,0.08)'; }
 
     // trasy, kde ten den platí volno (zástup), a z nich ty bez řidiče
@@ -5838,7 +5838,7 @@ const NAPOVEDA_UKAZKA = ['Ukázka rozhraní', 'Tahle část je zatím jen náhle
       if (e !== znamy) {
         ukazano = true;
         const lista = document.createElement('div');
-        lista.style.cssText = 'position:fixed; left:50%; bottom:18px; transform:translateX(-50%); z-index:99999; background:#4f46e5; color:#fff; padding:10px 16px; border-radius:12px; box-shadow:0 6px 24px rgba(0,0,0,0.4); font-size:14px; display:flex; gap:12px; align-items:center;';
+        lista.style.cssText = 'position:fixed; left:50%; bottom:18px; transform:translateX(-50%); z-index:99999; background:#4f46e5; color:#fff; padding:10px 16px; border-radius:12px; box-shadow:0 6px 24px rgba(26,34,51,0.3); font-size:14px; display:flex; gap:12px; align-items:center;';
         lista.innerHTML = '🆕 Je k dispozici nová verze systému <button style="background:#fff; color:#4f46e5; border:none; border-radius:8px; padding:5px 12px; font-weight:700; cursor:pointer;">Načíst novou verzi</button>';
         lista.querySelector('button').addEventListener('click', () => location.reload());
         document.body.appendChild(lista);
