@@ -463,7 +463,7 @@ function renderDashboard() {
 
     <div class="page-head">
       <div>
-        <h1>Vítej${isOwner ? ', Jardo' : ', ' + (state.driverName||'')}</h1>
+        <h1>Vítej${escH(isOwner ? ', Jardo' : ', ' + (state.driverName||''))}</h1>
         <p>Přehled provozu — aktuální stav systému.</p>
       </div>
       <div class="page-actions">
@@ -500,7 +500,7 @@ function renderDashboard() {
       <div class="metric"><div class="m-label">Najeté km</div><div class="m-value">${kmCelkem.toLocaleString('cs-CZ')}</div><div class="m-delta">${isOwner || !eonRidic ? '▲ celkem' : ''}</div></div>
       ${renderTileJizd()}
       ${!isOwner ? `
-      <div class="metric"><div class="m-label">${mojeTrasy.length + (eonRidic ? 1 : 0) > 1 ? 'Tvoje trasy' : 'Tvoje trasa'}</div><div class="m-value">${mojeTrasy.length || eonRidic ? mojeTrasy.concat(eonRidic ? ['20001+ (Eon)'] : []).join(', ') : '—'}</div><div class="m-delta neutral">${mojeTrasy.length || eonRidic ? 'Malá doprava' : 'zatím nepřiřazena'}</div></div>
+      <div class="metric"><div class="m-label">${mojeTrasy.length + (eonRidic ? 1 : 0) > 1 ? 'Tvoje trasy' : 'Tvoje trasa'}</div><div class="m-value">${escH(mojeTrasy.length || eonRidic ? mojeTrasy.concat(eonRidic ? ['20001+ (Eon)'] : []).join(', ') : '—')}</div><div class="m-delta neutral">${mojeTrasy.length || eonRidic ? 'Malá doprava' : 'zatím nepřiřazena'}</div></div>
       ` : ''}
       ${isOwner ? `
       <div class="metric"><div class="m-label">Vozidla</div><div class="m-value">${state.vozidla.length}</div><div class="m-delta neutral">v systému</div></div>
@@ -558,9 +558,9 @@ function renderDashboard() {
             ${myJizdy.slice(0,5).map(j => `
               <tr>
                 <td>${formatDate(j.datum)}</td>
-                <td>${j.ridic}</td>
+                <td>${escH(j.ridic)}</td>
                 <td>${escH(jizdaTrasaText(j))}</td>
-                <td style="text-align:right">${j.km}</td>
+                <td style="text-align:right">${escH(j.km)}</td>
               </tr>
             `).join('') || '<tr><td colspan="4" class="empty-state">Žádné jízdy</td></tr>'}
           </tbody>
@@ -702,7 +702,7 @@ function renderJizdyPoMesicich(vidiVsechny) {
         </div>
         ${vidiVsechny ? `<select id="jizdyMesiceRidic" style="max-width:240px;">
           <option value="vse">Všichni řidiči</option>
-          ${state.ridici.map(r => `<option value="${r.id}" ${String(r.id) === f ? 'selected' : ''}>${r.jmeno}</option>`).join('')}
+          ${state.ridici.map(r => `<option value="${escH(r.id)}" ${String(r.id) === f ? 'selected' : ''}>${escH(r.jmeno)}</option>`).join('')}
         </select>` : ''}
       </div>
       <div style="max-height:320px; overflow:auto; margin-top:10px;">
@@ -787,7 +787,7 @@ function renderVirtualniRadky(rows, isOwner, typ) {
     const info = typ === 'mala' && state.role === 'dispecer' ? 'Trasy malé dopravy vidí jen majitel a řidič své.' : typ === 'eon' ? 'Žádné zaškrtnuté dny Eonu.' : 'Žádné jízdy malé dopravy v tomto měsíci.';
     return `<tr><td colspan="${isOwner ? 8 : 6}"><div class="empty-state"><div class="empty-ic">📰</div>${info}</div></td></tr>`;
   }
-  return rows.slice(0, 800).map(r => `<tr><td>${formatDate(r.datum)}</td><td>${r.ridic}</td><td>${r.vozidlo}</td><td>${r.trasa}</td><td style="text-align:right">${r.km === '' ? '—' : r.km}</td><td style="color:var(--muted);font-size:12.5px;">${r.pozn || '—'}</td>${isOwner ? '<td style="text-align:right">—</td><td></td>' : ''}</tr>`).join('');
+  return rows.slice(0, 800).map(r => `<tr><td>${formatDate(r.datum)}</td><td>${escH(r.ridic)}</td><td>${escH(r.vozidlo)}</td><td>${escH(r.trasa)}</td><td style="text-align:right">${escH(r.km === '' ? '—' : r.km)}</td><td style="color:var(--muted);font-size:12.5px;">${escH(r.pozn || '—')}</td>${isOwner ? '<td style="text-align:right">—</td><td></td>' : ''}</tr>`).join('');
 }
 
 // ==========================================================
@@ -869,8 +869,8 @@ function renderPrehledProvozu() {
     const radky = state.ridici.map(r => prehledRidic(r, mesic, dny));
     const suma = radky.reduce((a, x) => ({ odmena: a.odmena + x.odmena, km: a.km + x.km + x.pnsKm }), { odmena: 0, km: 0 });
     tabulka = `<table class="data-table"><thead><tr><th>Řidič</th>${th('Jízdy (velká)', 1)}${th('Trasy PNS', 1)}${th('Eon', 1)}${th('Tankování', 1)}${th('Zisk z jízd', 1)}${th('Odměna / náklad na řidiče', 1)}</tr></thead><tbody>
-      ${radky.map(x => `<tr style="cursor:pointer;" onclick="prehledOtevri('ridici','openRidicDetail',${x.r.id})" title="Otevřít detail řidiče">
-        <td><b>${x.r.jmeno}</b><div style="font-size:11.5px; color:var(--muted);">${x.r.malaDoprava ? '📰 Malá ' : ''}${x.r.velkaDoprava ? '🚛 Velká ' : ''}${x.r.eon ? '🚐 Eon ' : ''}${x.r.vedouciDopravy ? '🧭 vedoucí' : ''}${!x.r.malaDoprava && !x.r.velkaDoprava && !x.r.eon ? 'nezařazen' : ''}</div></td>
+      ${radky.map(x => `<tr style="cursor:pointer;" onclick="prehledOtevri('ridici','openRidicDetail',${+x.r.id})" title="Otevřít detail řidiče">
+        <td><b>${escH(x.r.jmeno)}</b><div style="font-size:11.5px; color:var(--muted);">${x.r.malaDoprava ? '📰 Malá ' : ''}${x.r.velkaDoprava ? '🚛 Velká ' : ''}${x.r.eon ? '🚐 Eon ' : ''}${x.r.vedouciDopravy ? '🧭 vedoucí' : ''}${!x.r.malaDoprava && !x.r.velkaDoprava && !x.r.eon ? 'nezařazen' : ''}</div></td>
         ${td(x.jizdy ? `<b>${x.jizdy}</b> · ${x.km.toLocaleString('cs-CZ')} km${x.minut ? ` · ⏱ ${formatDoba(x.minut)}` : ''}${x.bezFinanci ? ` <span title="bez financí" style="color:var(--amber);">⚠${x.bezFinanci}</span>` : ''}` : '—')}
         ${td(x.pnsDny ? `<b>${x.pnsDny}</b> dní · ${x.pnsKm.toLocaleString('cs-CZ')} km${x.zastupy ? ` <span style="color:var(--muted); font-size:11.5px;">(${x.zastupy}× zástup)</span>` : ''}` : '—')}
         ${td(x.eonDny ? `<b>${x.eonDny}</b> dní` : '—')}
@@ -889,11 +889,11 @@ function renderPrehledProvozu() {
     tabulka = `<table class="data-table"><thead><tr><th>Trasa</th><th>Stálý řidič</th>${th('Dní odjeto', 1)}${th('Km', 1)}${th('Příjem', 1)}${th('Náklady', 1)}${th('Zisk', 1)}${th('Výjimky', 1)}</tr></thead><tbody>
       ${radky.map(x => `<tr style="cursor:pointer;" onclick="prehledOtevri('mala-doprava','openTrasaDetail','${x.route}')" title="Otevřít detail trasy">
         <td><b>${x.route}</b>${!x.cfg.cenovyModel || (x.prijem === 0 && x.odjeto) ? ' <span title="Chybí cena" style="color:var(--amber);">⚠</span>' : ''}</td>
-        <td>${x.cfg.stalyRidic || '<span style="color:var(--amber);">bez řidiče</span>'}</td>
+        <td>${x.cfg.stalyRidic ? escH(x.cfg.stalyRidic) : '<span style="color:var(--amber);">bez řidiče</span>'}</td>
         ${td(`<b>${x.odjeto}</b>${x.nejelo ? ` <span style="color:var(--red); font-size:11.5px;">(${x.nejelo}× nejelo)</span>` : ''}`)}
         ${td(x.km.toLocaleString('cs-CZ'))}${td(kc(x.prijem))}${td(kc(x.naklady))}${td(zbarvi(x.zisk))}${td(x.vyjimek || '—')}
       </tr>`).join('')}
-      <tr><td><b>20001+ (Eon)</b></td><td>${eonRidiciJmena().join(', ') || '—'}</td>${td(`<b>${eonN}</b>`)}${td('—')}${td(kc(eonN * EON_PRIJEM_ZA_DEN))}${td(kc(eonN * EON_KC_ZA_DEN))}${td(zbarvi(eonN * (EON_PRIJEM_ZA_DEN - EON_KC_ZA_DEN)))}${td('—')}</tr>
+      <tr><td><b>20001+ (Eon)</b></td><td>${escH(eonRidiciJmena().join(', ') || '—')}</td>${td(`<b>${eonN}</b>`)}${td('—')}${td(kc(eonN * EON_PRIJEM_ZA_DEN))}${td(kc(eonN * EON_KC_ZA_DEN))}${td(zbarvi(eonN * (EON_PRIJEM_ZA_DEN - EON_KC_ZA_DEN)))}${td('—')}</tr>
       <tr style="font-weight:700;"><td>CELKEM PNS</td><td></td><td></td>${td(s.km.toLocaleString('cs-CZ'))}${td(kc(s.prijem))}${td(kc(s.naklady))}${td(zbarvi(s.prijem - s.naklady))}<td></td></tr>
     </tbody></table>`;
   } else {
@@ -903,7 +903,7 @@ function renderPrehledProvozu() {
         const v = r.v, norma = +v.prumernaSpotreba || 0;
         const spotr = r.skutecnaSpotreba ? `<b>${r.skutecnaSpotreba.toFixed(1)}</b> l/100${norma ? ` <span style="font-size:11.5px; color:${r.skutecnaSpotreba > norma * 1.1 ? 'var(--red)' : r.skutecnaSpotreba > norma * 1.03 ? 'var(--amber)' : 'var(--green)'};">(norma ${norma})</span>` : ''}` : (norma ? `<span style="color:var(--dim);">norma ${norma}</span>` : '—');
         return `<tr style="cursor:pointer;" onclick="prehledOtevri('vozidla')" title="Otevřít vozidla">
-          <td><b>${v.spz}</b><div style="font-size:11.5px; color:var(--muted);">${v.znacka || v.typ || ''}${v.objemNadrze ? ` · nádrž ${v.objemNadrze} l` : ''}</div></td>
+          <td><b>${escH(v.spz)}</b><div style="font-size:11.5px; color:var(--muted);">${escH(v.znacka || v.typ || '')}${v.objemNadrze ? ` · nádrž ${escH(v.objemNadrze)} l` : ''}</div></td>
           <td style="font-size:12px;">STK ${formatDate(v.stk)} ${termBadge(v.stk) || ''}<br>Poj. ${formatDate(v.pojistka)} ${termBadge(v.pojistka) || ''}</td>
           ${td(r.km.toLocaleString('cs-CZ'))}${td(r.pocet + (r.bezFinanci ? ` <span style="color:var(--amber);">⚠${r.bezFinanci}</span>` : ''))}${td(kc(r.trzby))}${td(kc(r.naklady))}${td(zbarvi(r.zisk))}<td style="white-space:nowrap;">${spotr}</td>
         </tr>`;
@@ -1241,12 +1241,12 @@ function renderTerminyKarta() {
       ${nejblizsi.length ? nejblizsi.map(x => {
         const extra = terminExtraPoznamka(x.t, x.due);
         return `<div style="display:flex; align-items:center; gap:12px; padding:9px 12px; background:var(--card); border-radius:var(--radius-sm); margin-bottom:6px; border-left:3px solid ${x.dny < 0 ? 'var(--red)' : x.urgent ? 'var(--amber)' : 'var(--border-c)'};">
-          <div style="flex:1; min-width:0; font-size:13px;"><span title="Upozornění">📍❗</span> <b>${x.t.nazev}</b> <span style="color:var(--muted);">· ${formatDate(x.due)}</span>
-            ${x.t.poznamka ? `<div style="color:var(--muted); font-size:12px; margin-top:2px;">${x.t.poznamka}</div>` : ''}
-            ${extra ? `<div style="color:var(--amber); font-size:12.5px; margin-top:3px;">📍 ${extra}</div>` : ''}
+          <div style="flex:1; min-width:0; font-size:13px;"><span title="Upozornění">📍❗</span> <b>${escH(x.t.nazev)}</b> <span style="color:var(--muted);">· ${formatDate(x.due)}</span>
+            ${x.t.poznamka ? `<div style="color:var(--muted); font-size:12px; margin-top:2px;">${escH(x.t.poznamka)}</div>` : ''}
+            ${extra ? `<div style="color:var(--amber); font-size:12.5px; margin-top:3px;">📍 ${escH(extra)}</div>` : ''}
           </div>
           ${terminBadge(x)}
-          <button class="btn btn-primary btn-sm" onclick="terminSplnen(${x.t.id})">✓ Splněno</button>
+          <button class="btn btn-primary btn-sm" onclick="terminSplnen(${+x.t.id})">✓ Splněno</button>
         </div>`;
       }).join('') : `<div class="empty-state" style="padding:10px;">Zatím žádné termíny — přidej je v Hlídači termínů.</div>`}
     </div>`;
@@ -1269,14 +1269,14 @@ function renderTerminy() {
         <thead><tr><th>Termín</th><th>Opakování</th><th>Nejbližší</th><th>Stav</th><th></th></tr></thead>
         <tbody>
           ${radky.length ? radky.map(x => `<tr style="${!x.due ? 'opacity:0.6;' : ''}">
-            <td><span title="Upozornění">📍❗</span> <b>${x.t.nazev}</b>${x.t.poznamka ? `<div style="font-size:12px; color:var(--muted);">${x.t.poznamka}</div>` : ''}${terminExtraPoznamka(x.t, x.due) ? `<div style="font-size:12.5px; color:var(--amber); margin-top:3px;">📍 ${terminExtraPoznamka(x.t, x.due)}</div>` : ''}</td>
-            <td>${terminPopis(x.t)}${x.t.predem !== undefined && x.t.predem !== '' ? `<div style="font-size:11.5px; color:var(--muted);">upozornit ${x.t.predem} dní předem</div>` : ''}</td>
+            <td><span title="Upozornění">📍❗</span> <b>${escH(x.t.nazev)}</b>${x.t.poznamka ? `<div style="font-size:12px; color:var(--muted);">${escH(x.t.poznamka)}</div>` : ''}${terminExtraPoznamka(x.t, x.due) ? `<div style="font-size:12.5px; color:var(--amber); margin-top:3px;">📍 ${escH(terminExtraPoznamka(x.t, x.due))}</div>` : ''}</td>
+            <td>${escH(terminPopis(x.t))}${x.t.predem !== undefined && x.t.predem !== '' ? `<div style="font-size:11.5px; color:var(--muted);">upozornit ${escH(x.t.predem)} dní předem</div>` : ''}</td>
             <td>${x.due ? formatDate(x.due) : '—'}</td>
             <td>${badge(x)}</td>
             <td style="display:flex; gap:6px; flex-wrap:wrap;">
-              ${x.due ? `<button class="btn btn-primary btn-sm" onclick="terminSplnen(${x.t.id})">✓ Splněno</button>` : ''}
-              <button class="btn btn-ghost btn-sm" onclick="openTerminModal(${x.t.id})">Upravit</button>
-              <button class="btn btn-danger btn-sm" onclick="terminSmazat(${x.t.id})">Smazat</button>
+              ${x.due ? `<button class="btn btn-primary btn-sm" onclick="terminSplnen(${+x.t.id})">✓ Splněno</button>` : ''}
+              <button class="btn btn-ghost btn-sm" onclick="openTerminModal(${+x.t.id})">Upravit</button>
+              <button class="btn btn-danger btn-sm" onclick="terminSmazat(${+x.t.id})">Smazat</button>
             </td>
           </tr>`).join('') : `<tr><td colspan="5"><div class="empty-state"><div class="empty-ic">⏰</div>Zatím žádné termíny. Přidej třeba „Fakturace PNS" každý měsíc k určitému dni.</div></td></tr>`}
         </tbody>
@@ -1314,9 +1314,9 @@ window.openTerminModal = function(id) {
           </select>
         </div>
         <div class="form-cols-2">
-          <div class="form-row" id="terminDenWrap"><label>Den v měsíci *</label><input type="number" name="den" min="1" max="31" value="${t.den || ''}" placeholder="např. 5"></div>
-          <div class="form-row" id="terminDatumWrap"><label>Datum *</label><input type="date" name="datum" value="${t.datum || ''}"></div>
-          <div class="form-row"><label>Upozornit předem (dní)</label><input type="number" name="predem" min="0" max="60" value="${t.predem === undefined ? 3 : t.predem}"></div>
+          <div class="form-row" id="terminDenWrap"><label>Den v měsíci *</label><input type="number" name="den" min="1" max="31" value="${escH(t.den || '')}" placeholder="např. 5"></div>
+          <div class="form-row" id="terminDatumWrap"><label>Datum *</label><input type="date" name="datum" value="${escH(t.datum || '')}"></div>
+          <div class="form-row"><label>Upozornit předem (dní)</label><input type="number" name="predem" min="0" max="60" value="${escH(t.predem === undefined ? 3 : t.predem)}"></div>
         </div>
         <div class="form-row"><label>Poznámka</label><input type="text" name="poznamka" value="${hAttr(t.poznamka)}" placeholder="nepovinné"></div>
         <div class="form-row"><label>Extra poznámka jen k nejbližšímu termínu</label><input type="text" name="extra" value="${hAttr(terminExtraPoznamka(t, terminDalsi(t)))}" placeholder="např. u této faktury ještě…"></div>
@@ -1611,8 +1611,8 @@ window.openVolnoModal = function (id) {
           <div class="form-row"><label>Druh *</label><select name="duvod">${Object.entries(VOLNO_DUVODY).map(([k, d]) => `<option value="${k}" ${k === volnoDruh(n) ? 'selected' : ''}>${d.ik} ${d.nazev}</option>`).join('')}</select></div>
         </div>
         <div class="form-cols-2">
-          <div class="form-row"><label>Od *</label><input type="date" name="od" value="${n.od}" required></div>
-          <div class="form-row"><label>Do (včetně) *</label><input type="date" name="do" value="${n.do}" required></div>
+          <div class="form-row"><label>Od *</label><input type="date" name="od" value="${escH(n.od)}" required></div>
+          <div class="form-row"><label>Do (včetně) *</label><input type="date" name="do" value="${escH(n.do)}" required></div>
         </div>
         <div id="volnoZastupy"></div>
         <div class="form-row"><label>Poznámka (vidíš jen ty)</label><input type="text" name="poznamka" value="${hAttr(n.poznamka)}" placeholder="nepovinné"></div>
@@ -1897,9 +1897,9 @@ function zakazkaKarta(z) {
   const bg = bgs[z.stav] || 'var(--card)';
   return `
     <div style="background:${bg}; border:1px solid ${col}; border-radius:12px; padding:16px 18px; min-width:220px; flex:1;">
-      <div style="font-size:11px; font-weight:700; color:${col}; letter-spacing:1px; margin-bottom:6px;">${z.stav.toUpperCase()}</div>
-      <div style="font-weight:700; font-size:15px; color:var(--white); margin-bottom:4px;">${z.klient}</div>
-      <div style="font-size:12.5px; color:var(--muted); margin-bottom:8px;">${z.trasa}</div>
+      <div style="font-size:11px; font-weight:700; color:${col}; letter-spacing:1px; margin-bottom:6px;">${escH(z.stav.toUpperCase())}</div>
+      <div style="font-weight:700; font-size:15px; color:var(--white); margin-bottom:4px;">${escH(z.klient)}</div>
+      <div style="font-size:12.5px; color:var(--muted); margin-bottom:8px;">${escH(z.trasa)}</div>
       <div style="display:flex; justify-content:space-between; align-items:center;">
         <span style="font-size:12px; color:var(--dim);">${formatDate(z.datum)}</span>
         <span style="font-size:14px; font-weight:700; color:var(--white);">${(+z.cena||0).toLocaleString('cs-CZ')} Kč</span>
@@ -1962,7 +1962,7 @@ function renderDnesekMalaDoprava() {
     });
     const radky = Object.entries(podleRidice).map(([r,c]) => `
       <div style="display:flex; justify-content:space-between; padding:4px 0; font-size:13px;">
-        <span>👷 ${r}</span><span style="color:var(--muted);">${c} ${czechTras(c)}</span>
+        <span>👷 ${escH(r)}</span><span style="color:var(--muted);">${c} ${czechTras(c)}</span>
       </div>`).join('') || `<p style="font-size:12.5px; color:var(--dim); font-style:italic;">Žádné trase není přiřazen stálý řidič.</p>`;
     const bezRidiceHtml = bezRidice.length ? `
       <div style="margin-top:10px; padding:8px 10px; background:rgba(245,158,11,0.12); border-radius:8px; color:var(--amber); font-size:12.5px;">
@@ -1995,11 +1995,11 @@ function renderHlaseniObjizdekOwnerCard() {
       </div>
       <p class="csub">Km navíc, které řidič nahlásí, se rovnou zapíšou do Malé dopravy u dané trasy a dne.</p>
       ${seznam.length ? seznam.map(h => `
-        <div style="display:flex; align-items:center; gap:12px; padding:10px 12px; background:var(--card); border-radius:var(--radius-sm); margin-bottom:8px; border-left:3px solid ${h.stav!=='precteno'?'var(--amber)':'var(--border-c)'}; cursor:pointer;" onclick="otevritHlaseniVMaleDoprave(${h.id})">
+        <div style="display:flex; align-items:center; gap:12px; padding:10px 12px; background:var(--card); border-radius:var(--radius-sm); margin-bottom:8px; border-left:3px solid ${h.stav!=='precteno'?'var(--amber)':'var(--border-c)'}; cursor:pointer;" onclick="otevritHlaseniVMaleDoprave(${+h.id})">
           <span style="font-size:18px;">🛣️</span>
           <div style="flex:1; font-size:13px;">
-            <b>${h.driverName}</b> — trasa ${h.trasa}, ${hlaseniKmText(h)} · ${formatDate(h.datum)}
-            ${h.poznamka ? `<div style="color:var(--muted); font-size:12px; margin-top:2px;">${h.poznamka}</div>` : ''}
+            <b>${escH(h.driverName)}</b> — trasa ${escH(h.trasa)}, ${hlaseniKmText(h)} · ${formatDate(h.datum)}
+            ${h.poznamka ? `<div style="color:var(--muted); font-size:12px; margin-top:2px;">${escH(h.poznamka)}</div>` : ''}
           </div>
           <span class="badge ${h.stav==='precteno'?'ok':'warn'}">${h.stav==='precteno'?'Přečteno':'Nové'}</span>
         </div>
@@ -2021,9 +2021,9 @@ function renderHlaseniObjizdekDriverCard() {
         <tbody>
           ${seznam.map(h => `
             <tr>
-              <td>${formatDate(h.datum)}</td><td>${h.trasa}</td>
+              <td>${formatDate(h.datum)}</td><td>${escH(h.trasa)}</td>
               <td style="text-align:right">${hlaseniKmText(h)}</td>
-              <td style="color:var(--muted); font-size:12.5px;">${h.poznamka||'—'}</td>
+              <td style="color:var(--muted); font-size:12.5px;">${escH(h.poznamka||'—')}</td>
               <td><span class="badge ${h.stav==='precteno'?'ok':'warn'}">${h.stav==='precteno'?'Majitel viděl':'Odesláno'}</span></td>
             </tr>
           `).join('')}
@@ -2058,7 +2058,7 @@ window.openObjizdkaHlaseniModal = function(predvyplneneDatum) {
   const nabidkaTras = (iso) => {
     let seznam = [...new Set([...mojeTrasyDen(iso), ...trasy.map(String)])];
     if (!seznam.length) seznam = [...new Set(zastupy.map(z => String(z.trasa)))];
-    return seznam.map(t => { const z = zastupPro(t, iso); return `<option value="${t}">${t}${z && z.za ? ` — zástup za ${escH(z.za)}` : ''}</option>`; }).join('');
+    return seznam.map(t => { const z = zastupPro(t, iso); return `<option value="${escH(t)}">${escH(t)}${z && z.za ? ` — zástup za ${escH(z.za)}` : ''}</option>`; }).join('');
   };
   document.body.insertAdjacentHTML('beforeend', `
     <div class="modal-overlay open" id="objizdkaHlaseniModal"><div class="modal">
@@ -2074,7 +2074,7 @@ window.openObjizdkaHlaseniModal = function(predvyplneneDatum) {
       <form id="objizdkaHlaseniForm">
         ${jeDispecer ? `
         <div class="form-row"><label>Řidič *</label>
-          <select name="ridic" required>${ridiciProVyber().map(r => `<option value="${r.id}" ${String(r.id)===String(state.driverId)?'selected':''}>${r.jmeno}</option>`).join('')}</select>
+          <select name="ridic" required>${ridiciProVyber().map(r => `<option value="${escH(r.id)}" ${String(r.id)===String(state.driverId)?'selected':''}>${escH(r.jmeno)}</option>`).join('')}</select>
         </div>
         <div class="form-row"><label>Trasa *</label>
           <select name="trasa" required>${PNS_ROUTES.map(t => `<option value="${t}" ${trasy[0]===t?'selected':''}>${t}</option>`).join('')}</select>
@@ -2083,10 +2083,10 @@ window.openObjizdkaHlaseniModal = function(predvyplneneDatum) {
           <select name="trasa" required>${nabidkaTras(dnes)}</select>
         </div>` : trasy.length > 1 ? `
         <div class="form-row"><label>Trasa *</label>
-          <select name="trasa" required>${trasy.map(t => `<option value="${t}">${t}</option>`).join('')}</select>
+          <select name="trasa" required>${trasy.map(t => `<option value="${escH(t)}">${escH(t)}</option>`).join('')}</select>
         </div>` : `
-        <input type="hidden" name="trasa" value="${trasy[0]}">
-        <p style="font-size:12.5px; color:var(--muted); margin-bottom:10px;">Trasa: <b>${trasy[0]}</b></p>`}
+        <input type="hidden" name="trasa" value="${escH(trasy[0])}">
+        <p style="font-size:12.5px; color:var(--muted); margin-bottom:10px;">Trasa: <b>${escH(trasy[0])}</b></p>`}
         <div class="form-row"><label>Vozidlo</label>
           <select name="vozidlo">${(() => {
             const mot = state.vozidla.filter(v => !jeNemotorove(v.typ));
@@ -2100,7 +2100,7 @@ window.openObjizdkaHlaseniModal = function(predvyplneneDatum) {
         </div>
         <div id="hlaseniTachInfo" style="font-size:12px; color:var(--muted); margin:-4px 0 12px;"></div>
         <div class="form-cols-2">
-          <div class="form-row"><label>Datum *</label><input type="date" name="datum" value="${dnes}" required></div>
+          <div class="form-row"><label>Datum *</label><input type="date" name="datum" value="${escH(dnes)}" required></div>
           <div class="form-row"><label>Km navíc (objížďka)</label><input type="number" name="km" min="1" step="1" placeholder="nepovinné s tachometrem"></div>
         </div>
         <div class="form-row"><label>Poznámka</label><textarea name="poznamka" rows="2" placeholder="např. uzavírka, objížďka přes..."></textarea></div>
@@ -2184,7 +2184,7 @@ const incidentBarva = (z) => z === 'zavazne' ? 'var(--red)' : z === 'stredni' ? 
 function incidentRadekHtml(i, klik, mazat) {
   const t = incidentTyp(i.typ), z = (INCIDENT_ZAVAZNOST.find(x => x[0] === i.zavaznost) || ['', ''])[1];
   const jeMajitel = state.role === 'owner', precteno = i.stav === 'precteno';
-  return `<div style="display:flex; align-items:center; gap:12px; padding:10px 12px; background:var(--card); border-radius:var(--radius-sm); margin-bottom:8px; border-left:3px solid ${incidentBarva(i.zavaznost)}; ${klik ? 'cursor:pointer;' : ''}" ${klik ? `onclick="incidentPrecteno(${i.id})"` : ''}>
+  return `<div style="display:flex; align-items:center; gap:12px; padding:10px 12px; background:var(--card); border-radius:var(--radius-sm); margin-bottom:8px; border-left:3px solid ${incidentBarva(i.zavaznost)}; ${klik ? 'cursor:pointer;' : ''}" ${klik ? `onclick="incidentPrecteno(${+i.id})"` : ''}>
     <span style="font-size:18px;">${t[1]}</span>
     <div style="flex:1; font-size:13px;">
       <b>${escH(i.driverName)}</b> — ${t[2]}${z ? ` (${z.toLowerCase()})` : ''}${i.typ === 'pozdni' && +i.minut > 0 ? `, o ${+i.minut} min` : ''} · ${formatDate(i.datum)}${i.vozidlo ? ` · ${escH(i.vozidlo)}` : ''}${jeMajitel && +i.castka > 0 ? ` · <b>${(+i.castka).toLocaleString('cs-CZ')} Kč</b>` : ''}
@@ -2192,7 +2192,7 @@ function incidentRadekHtml(i, klik, mazat) {
       <div style="color:var(--dim); font-size:11.5px; margin-top:2px;">zapsal(a): ${escH(i.zapsalJmeno || '—')}</div>
     </div>
     <span class="badge ${precteno ? 'ok' : 'warn'}">${jeMajitel ? (precteno ? 'Přečteno' : 'Nové') : (precteno ? 'Majitel viděl' : 'Odesláno')}</span>
-    ${mazat ? `<button class="btn btn-ghost btn-sm" title="Smazat hlášení" onclick="event.stopPropagation(); smazIncident(${i.id})">🗑️</button>` : ''}
+    ${mazat ? `<button class="btn btn-ghost btn-sm" title="Smazat hlášení" onclick="event.stopPropagation(); smazIncident(${+i.id})">🗑️</button>` : ''}
   </div>`;
 }
 
@@ -2238,7 +2238,7 @@ window.openIncidentModal = function() {
       <p class="modal-sub">Nehoda, srážka se zvěří, pozdní příchod… Hlášení uvidí majitel v Kompletním přehledu, řidič ne.</p>
       <form id="incidentForm">
         <div class="form-cols-2">
-          <div class="form-row"><label>Řidič *</label><select name="ridic" required><option value="" disabled selected>— vyber řidiče —</option>${state.ridici.map(r => `<option value="${r.id}">${escH(r.jmeno)}</option>`).join('')}</select></div>
+          <div class="form-row"><label>Řidič *</label><select name="ridic" required><option value="" disabled selected>— vyber řidiče —</option>${state.ridici.map(r => `<option value="${escH(r.id)}">${escH(r.jmeno)}</option>`).join('')}</select></div>
           <div class="form-row"><label>Datum *</label><input type="date" name="datum" value="${toISO(new Date())}" required></div>
         </div>
         <div class="form-cols-2">
@@ -2290,7 +2290,7 @@ function incidentSeznamVykresli() {
   const ridici = [...new Map(state.incidenty.map(i => [String(i.driverId), i.driverName])).entries()];
   misto.innerHTML = `
     <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px;">
-      <select onchange="window._incFiltr.ridic = this.value; incidentSeznamVykresli()"><option value="">Všichni řidiči</option>${ridici.map(([id, jm]) => `<option value="${id}" ${f.ridic === id ? 'selected' : ''}>${escH(jm)}</option>`).join('')}</select>
+      <select onchange="window._incFiltr.ridic = this.value; incidentSeznamVykresli()"><option value="">Všichni řidiči</option>${ridici.map(([id, jm]) => `<option value="${escH(id)}" ${f.ridic === id ? 'selected' : ''}>${escH(jm)}</option>`).join('')}</select>
       <select onchange="window._incFiltr.mesic = this.value; incidentSeznamVykresli()"><option value="">Všechny měsíce</option>${posledni12Mesicu().map(m => `<option value="${m.value}" ${f.mesic === m.value ? 'selected' : ''}>${m.label}</option>`).join('')}</select>
       <button class="btn btn-ghost btn-sm" onclick="exportIncidentyCSV()">📥 Export CSV</button>
     </div>
@@ -2353,7 +2353,7 @@ function renderMojeKmKarta() {
           zapsaneDny.add(iso); kmSoucet += +h.kmDen || 0;
           const z = zastupPro(h.trasa, iso);
           radky.push({ iso, html: `<tr><td>${formatDate(iso)}</td><td>PNS ${escH(h.trasa)}${z ? ' <span style="color:var(--muted);">(zástup)</span>' : ''}${h.tachDo ? `<div style="font-size:11.5px; color:var(--dim);">tachometr ${(+h.tachOd).toLocaleString('cs-CZ')} → ${(+h.tachDo).toLocaleString('cs-CZ')}</div>` : ''}</td>
-            <td style="text-align:right">${h.kmDen ? `<b>${h.kmDen} km</b>` : '—'}${+h.km > 0 ? `<div style="font-size:11.5px; color:var(--amber);">+${h.km} km objížďka</div>` : ''}</td>
+            <td style="text-align:right">${h.kmDen ? `<b>${escH(h.kmDen)} km</b>` : '—'}${+h.km > 0 ? `<div style="font-size:11.5px; color:var(--amber);">+${escH(h.km)} km objížďka</div>` : ''}</td>
             <td>${stav('hlaseniObjizdek', h)}${h.stav === 'precteno' ? ' · majitel viděl' : ''}</td></tr>` });
         } else {
           chybejiciDny.add(iso);
@@ -2367,7 +2367,7 @@ function renderMojeKmKarta() {
   jz.forEach(j => {
     kmSoucet += +j.km || 0;
     radky.push({ iso: j.datum, html: `<tr><td>${formatDate(j.datum)}</td><td>${escH(jizdaTrasaText(j))}${j.tachDo ? `<div style="font-size:11.5px; color:var(--dim);">tachometr ${(+j.tachOd).toLocaleString('cs-CZ')} → ${(+j.tachDo).toLocaleString('cs-CZ')}</div>` : ''}</td>
-      <td style="text-align:right"><b>${j.km} km</b></td><td>${stav('jizdy', j)}</td></tr>` });
+      <td style="text-align:right"><b>${escH(j.km)} km</b></td><td>${stav('jizdy', j)}</td></tr>` });
   });
   radky.sort((a, b) => b.iso.localeCompare(a.iso));
   return `
@@ -2489,7 +2489,7 @@ function ziskatVarovani() {
   });
   if (state.role === 'owner') volnoProblemy(7).filter(p => p.typ === 'bez').forEach(p => {   // trasa bez řidiče kvůli volnu
     const dny = dnyDoData(p.iso);
-    varovani.push({ ico: '🌴', text: `Trasa ${p.route} ${dny <= 0 ? 'dnes' : formatDate(p.iso)} nemá řidiče — ${escH(p.n.ridic)} má volno`, level: dny <= 1 ? 'err' : 'warn', dny });
+    varovani.push({ ico: '🌴', text: `Trasa ${p.route} ${dny <= 0 ? 'dnes' : formatDate(p.iso)} nemá řidiče — ${p.n.ridic} má volno`, level: dny <= 1 ? 'err' : 'warn', dny });
   });
   return varovani;
 }
@@ -2521,7 +2521,7 @@ function renderUpozorneni() {
   return varovani.map(v => `
     <div style="display:flex;align-items:center;gap:12px;padding:10px 12px;background:var(--card);border-radius:var(--radius-sm);margin-bottom:8px;border-left:3px solid ${v.level==='err'?'var(--red)':'var(--amber)'};">
       <span style="font-size:18px;">${v.ico}</span>
-      <div style="flex:1;font-size:13px;">${v.text}</div>
+      <div style="flex:1;font-size:13px;">${escH(v.text)}</div>
       <span class="badge ${v.level}">${v.level==='err'?'Urgentní':'Brzy'}</span>
     </div>
   `).join('');
@@ -2575,14 +2575,14 @@ function renderJizdyRows(list, isOwner, zobrazitTyp = true) {
     const typBadge = zobrazitTyp ? `<span class="badge ${jeEu?'info':'ok'}" style="margin-right:6px;">${jeEu?'EU':'CZ'}</span>` : '';
     return `
     <tr>
-      <td>${formatDate(j.datum)}</td><td>${j.ridic}</td><td>${j.vozidlo}</td>
-      <td><button class="btn btn-ghost btn-sm" style="padding:1px 7px; margin-right:6px;" onclick="jizdaMapa(${j.id})" title="Mapa trasy">🗺️</button>${typBadge}${escH(jizdaTrasaText(j))}${(j.linka || j.vlek || j.tachDo || j.dobaMin) ? `<div style="font-size:11.5px; color:var(--dim); margin-top:2px;">${[j.linka ? '🛣️ ' + escH(j.linka) : '', j.vlek ? '🚛 vlek ' + escH(j.vlek) : '', j.tachDo ? 'tach. ' + (+j.tachOd).toLocaleString('cs-CZ') + ' → ' + (+j.tachDo).toLocaleString('cs-CZ') : '', j.dobaMin ? '⏱ ' + formatDoba(j.dobaMin) + ' (' + j.casOd + '–' + j.casDo + ')' : ''].filter(Boolean).join(' · ')}</div>` : ''}</td>
-      <td style="text-align:right">${j.km}</td>
-      <td style="color:var(--muted);font-size:12.5px;">${j.poznamka||'—'}</td>
+      <td>${formatDate(j.datum)}</td><td>${escH(j.ridic)}</td><td>${escH(j.vozidlo)}</td>
+      <td><button class="btn btn-ghost btn-sm" style="padding:1px 7px; margin-right:6px;" onclick="jizdaMapa(${+j.id})" title="Mapa trasy">🗺️</button>${typBadge}${escH(jizdaTrasaText(j))}${(j.linka || j.vlek || j.tachDo || j.dobaMin) ? `<div style="font-size:11.5px; color:var(--dim); margin-top:2px;">${[j.linka ? '🛣️ ' + escH(j.linka) : '', j.vlek ? '🚛 vlek ' + escH(j.vlek) : '', j.tachDo ? 'tach. ' + (+j.tachOd).toLocaleString('cs-CZ') + ' → ' + (+j.tachDo).toLocaleString('cs-CZ') : '', j.dobaMin ? '⏱ ' + formatDoba(j.dobaMin) + ' (' + escH(j.casOd) + '–' + escH(j.casDo) + ')' : ''].filter(Boolean).join(' · ')}</div>` : ''}</td>
+      <td style="text-align:right">${escH(j.km)}</td>
+      <td style="color:var(--muted);font-size:12.5px;">${escH(j.poznamka||'—')}</td>
       ${isOwner?`<td style="text-align:right">${ziskBadge(j.financni)}</td>
       <td style="display:flex;gap:6px;">
-        <button class="btn btn-ghost btn-sm" onclick="openFinance(${j.id})">💰 Finance</button>
-        <button class="btn btn-danger btn-sm" onclick="deleteJizda(${j.id})">Smazat</button>
+        <button class="btn btn-ghost btn-sm" onclick="openFinance(${+j.id})">💰 Finance</button>
+        <button class="btn btn-danger btn-sm" onclick="deleteJizda(${+j.id})">Smazat</button>
       </td>`:''}
     </tr>
   `;}).join('');
@@ -2680,12 +2680,12 @@ function renderFinanceModal(j={}, f={}) {
     <div class="modal-overlay" id="financeModal">
       <div class="modal">
         <h2>💰 Finance na jízdu</h2>
-        <p class="modal-sub">${j.trasaOd ? `${jizdaTrasaText(j)} · ${formatDate(j.datum)} · ${j.km} km` : 'Vyplň fakturovanou částku a náklady na tuto jízdu.'}</p>
+        <p class="modal-sub">${j.trasaOd ? `${escH(jizdaTrasaText(j))} · ${formatDate(j.datum)} · ${escH(j.km)} km` : 'Vyplň fakturovanou částku a náklady na tuto jízdu.'}</p>
         <form id="financeForm">
-          <input type="hidden" name="jizdaId" value="${j.id||''}">
+          <input type="hidden" name="jizdaId" value="${escH(j.id||'')}">
           <div class="form-row">
             <label>Fakturováno klientovi (Kč) *</label>
-            <input type="number" name="fakturovano" step="1" min="0" required value="${f.fakturovano||''}" style="font-size:18px; font-weight:700;">
+            <input type="number" name="fakturovano" step="1" min="0" required value="${escH(f.fakturovano||'')}" style="font-size:18px; font-weight:700;">
           </div>
 
           <div style="font-size:11px; letter-spacing:1px; color:var(--muted); text-transform:uppercase; margin:18px 0 8px; padding-top:14px; border-top:1px solid var(--border-c);">Náklady na jízdu</div>
@@ -2695,24 +2695,24 @@ function renderFinanceModal(j={}, f={}) {
           </div>
 
           <div class="form-cols-2">
-            <div class="form-row"><label>Palivo (Kč)</label><input type="number" name="palivo" step="1" min="0" value="${f.palivo||''}"></div>
-            <div class="form-row"><label>Mýtné (Kč)</label><input type="number" name="mytne" step="1" min="0" value="${f.mytne||''}"></div>
+            <div class="form-row"><label>Palivo (Kč)</label><input type="number" name="palivo" step="1" min="0" value="${escH(f.palivo||'')}"></div>
+            <div class="form-row"><label>Mýtné (Kč)</label><input type="number" name="mytne" step="1" min="0" value="${escH(f.mytne||'')}"></div>
           </div>
           <div class="form-cols-2">
-            <div class="form-row"><label>Clo (Kč)</label><input type="number" name="clo" step="1" min="0" value="${f.clo||''}"></div>
+            <div class="form-row"><label>Clo (Kč)</label><input type="number" name="clo" step="1" min="0" value="${escH(f.clo||'')}"></div>
             <div class="form-row">
               <label>Amortizace (Kč)</label>
               <div style="display:flex; gap:6px;">
-                <input type="number" name="amortizace" step="1" min="0" value="${f.amortizace||''}" id="amortizaceField">
+                <input type="number" name="amortizace" step="1" min="0" value="${escH(f.amortizace||'')}" id="amortizaceField">
                 <button type="button" class="btn btn-ghost btn-sm" id="btnAutoAmortizace" style="white-space:nowrap;" title="Spočítat podle km × Kč/km vozidla">Auto</button>
               </div>
             </div>
           </div>
           <div class="form-cols-2">
-            <div class="form-row"><label>Pojištění (Kč)</label><input type="number" name="pojisteni" step="1" min="0" value="${f.pojisteni||''}"></div>
-            <div class="form-row"><label>Náklad na řidiče (Kč)</label><input type="number" name="ridicNaklad" step="1" min="0" value="${f.ridicNaklad||''}"></div>
+            <div class="form-row"><label>Pojištění (Kč)</label><input type="number" name="pojisteni" step="1" min="0" value="${escH(f.pojisteni||'')}"></div>
+            <div class="form-row"><label>Náklad na řidiče (Kč)</label><input type="number" name="ridicNaklad" step="1" min="0" value="${escH(f.ridicNaklad||'')}"></div>
           </div>
-          <div class="form-row"><label>Ostatní poplatky (Kč)</label><input type="number" name="ostatni" step="1" min="0" value="${f.ostatni||''}"></div>
+          <div class="form-row"><label>Ostatní poplatky (Kč)</label><input type="number" name="ostatni" step="1" min="0" value="${escH(f.ostatni||'')}"></div>
 
           <div id="ziskPreview" style="margin-top:18px; padding:16px; background:var(--card); border-radius:var(--radius-sm); border:1px solid var(--border-c);"></div>
 
@@ -2848,8 +2848,8 @@ window.servisProveden = function(id) {
   saveState(); renderSection('vozidla');
 };
 function hlaseniKmText(h) {
-  if (h.kmDen) return `najeto <b style="color:var(--amber);">${h.kmDen} km</b>${h.km > 0 ? ` (+${h.km} km objížďka)` : ''}`;
-  return `<b style="color:var(--amber);">+${h.km} km</b>`;
+  if (h.kmDen) return `najeto <b style="color:var(--amber);">${escH(h.kmDen)} km</b>${h.km > 0 ? ` (+${escH(h.km)} km objížďka)` : ''}`;
+  return `<b style="color:var(--amber);">+${escH(h.km)} km</b>`;
 }
 
 // Celá trasa jízdy: místo výjezdu → vykládky (žádná až víc) → cíl příjezdu
@@ -2869,7 +2869,7 @@ function renderLinkyKarta(typ) {
     return `<tr><td><b>${escH(l.nazev)}</b><div style="font-size:11.5px; color:var(--dim);">${LINKA_TYPY[l.typ || 'obe']}</div></td><td style="font-size:12.5px;">${trasa}</td>
       <td>${l.ridicId ? `👷 ${escH(jmenoRidiceId(l.ridicId) || '—')}` : '<span style="color:var(--dim);">volitelná</span>'}</td>
       <td style="text-align:right">${l.km ? (+l.km).toLocaleString('cs-CZ') + ' km' : '—'}</td><td style="text-align:right">${pocet}</td>
-      <td style="display:flex;gap:6px;"><button class="btn btn-ghost btn-sm" onclick="editLinka(${l.id})">Upravit</button><button class="btn btn-danger btn-sm" onclick="deleteLinka(${l.id})">Smazat</button></td></tr>`;
+      <td style="display:flex;gap:6px;"><button class="btn btn-ghost btn-sm" onclick="editLinka(${+l.id})">Upravit</button><button class="btn btn-danger btn-sm" onclick="deleteLinka(${+l.id})">Smazat</button></td></tr>`;
   }).join('');
   return `
     <div class="card-panel" style="margin-bottom:20px;">
@@ -2889,14 +2889,14 @@ function renderLinkaModal(l = {}) {
         <h2>${l.id ? 'Upravit linku' : 'Nová linka'}</h2>
         <p class="modal-sub">Pevná trasa, kterou řidič vybere jedním klikem (včetně směru tam / zpět).</p>
         <form id="linkaForm">
-          <input type="hidden" name="editId" value="${l.id || ''}">
+          <input type="hidden" name="editId" value="${escH(l.id || '')}">
           <div class="form-row"><label>Název linky *</label><input type="text" name="nazev" required value="${escH(l.nazev || '')}" placeholder="např. GW Jihotrans — linka 1"></div>
           <div class="form-cols-2">
             <div class="form-row"><label>Platí pro *</label>
               <select name="typ">${Object.entries(LINKA_TYPY).map(([k, n]) => `<option value="${k}" ${(l.typ || (l.id ? 'obe' : 'cz')) === k ? 'selected' : ''}>${n}</option>`).join('')}</select>
             </div>
             <div class="form-row"><label>Stálý řidič</label>
-              <select name="ridicId"><option value="">— volitelná, může jet kdokoli —</option>${state.ridici.map(r => `<option value="${r.id}" ${String(l.ridicId) === String(r.id) ? 'selected' : ''}>${escH(r.jmeno)}</option>`).join('')}</select>
+              <select name="ridicId"><option value="">— volitelná, může jet kdokoli —</option>${state.ridici.map(r => `<option value="${escH(r.id)}" ${String(l.ridicId) === String(r.id) ? 'selected' : ''}>${escH(r.jmeno)}</option>`).join('')}</select>
             </div>
           </div>
           <div class="form-cols-2">
@@ -2905,7 +2905,7 @@ function renderLinkaModal(l = {}) {
           </div>
           <div class="form-row"><label>Vykládky / zastávky mezi tím (nepovinné, jedna na řádek)</label><textarea name="pres" rows="3" placeholder="např. Třeboň, náměstí">${escH(l.pres || '')}</textarea>
             <span style="font-size:11px; color:var(--dim); margin-top:4px; display:block;">Po uložení appka najde trasu na mapě; názvy míst piš i s městem.</span></div>
-          <div class="form-row"><label>Vzdálenost (km, jedním směrem)</label><input type="number" name="km" min="0" step="1" value="${l.km || ''}" placeholder="doplní se do jízdy, když řidič nezadá tachometr"></div>
+          <div class="form-row"><label>Vzdálenost (km, jedním směrem)</label><input type="number" name="km" min="0" step="1" value="${escH(l.km || '')}" placeholder="doplní se do jízdy, když řidič nezadá tachometr"></div>
           <div class="modal-actions">
             <button type="button" class="btn btn-ghost" onclick="closeModal('linkaModal')">Zrušit</button>
             <button type="submit" class="btn btn-primary">${l.id ? 'Uložit změny' : 'Přidat linku'}</button>
@@ -3013,7 +3013,7 @@ function wireJizdaExtras(form) {
     const dostupne = (state.linky || []).filter(l => linkaPlatiPro(l, typ));
     const jeJeho = (l) => l.ridicId && String(l.ridicId) === ridic;
     const moje = dostupne.filter(jeJeho), ostatni = dostupne.filter(l => !jeJeho(l));
-    const opt = (l) => `<option value="${l.id}">${escH(l.nazev)}${l.ridicId && !jeJeho(l) ? ' — ' + escH(jmenoRidiceId(l.ridicId)) : ''}</option>`;
+    const opt = (l) => `<option value="${escH(l.id)}">${escH(l.nazev)}${l.ridicId && !jeJeho(l) ? ' — ' + escH(jmenoRidiceId(l.ridicId)) : ''}</option>`;
     linkaSel.innerHTML = '<option value="">— vlastní trasa —</option>'
       + (moje.length ? `<optgroup label="Linky řidiče">${moje.map(opt).join('')}</optgroup>` : '')
       + (ostatni.length ? `<optgroup label="${moje.length ? 'Ostatní linky' : 'Linky'}">${ostatni.map(opt).join('')}</optgroup>` : '');
@@ -3069,7 +3069,7 @@ function renderJizdaModal(vychoziTyp, zaJineho = false) {
             <div class="form-row"><label>Řidič *</label>
               <select name="ridic" required>
                 ${zaJineho ? '<option value="" disabled selected>— vyber řidiče —</option>' : ''}
-                ${ridiciProVyber().map(r => { const s = kratkeJmenoRidice(r.jmeno); const vlastni = String(r.id)===String(state.driverId); return `<option value="${s}" ${!zaJineho&&(isDriver||(isDispecer&&vlastni))?'selected':''}>${r.jmeno}</option>`; }).join('')}
+                ${ridiciProVyber().map(r => { const s = kratkeJmenoRidice(r.jmeno); const vlastni = String(r.id)===String(state.driverId); return `<option value="${escH(s)}" ${!zaJineho&&(isDriver||(isDispecer&&vlastni))?'selected':''}>${escH(r.jmeno)}</option>`; }).join('')}
                 ${state.ridici.length===0?'<option>Nejprve přidej řidiče</option>':''}
               </select>
               ${isDispecer && !zaJineho ? '<span style="font-size:11px; color:var(--purple-light); display:block; margin-top:4px;">Tohle je tvůj vlastní záznam. Za jiného řidiče použij tlačítko „Jízda za řidiče" na dashboardu.</span>' : ''}
@@ -3086,7 +3086,7 @@ function renderJizdaModal(vychoziTyp, zaJineho = false) {
               ${state.vozidla.filter(v => !jeNemotorove(v.typ)).map(v => {
                 const posledni = isDriver ? state.lastVozidloPerDriver[state.driverId] : null;
                 const selected = posledni ? v.spz === posledni : false;
-                return `<option value="${v.spz}" ${selected?'selected':''}>${v.spz} — ${v.znacka}</option>`;
+                return `<option value="${escH(v.spz)}" ${selected?'selected':''}>${escH(v.spz)} — ${escH(v.znacka)}</option>`;
               }).join('')}
               ${state.vozidla.length===0?'<option>Nejprve přidej vozidlo</option>':''}
             </select>
@@ -3295,15 +3295,15 @@ function renderTankRows(list) {
     const sp = m.get(t.id), voz = state.vozidla.find(v => v.spz === t.vozidlo), norma = voz ? +voz.prumernaSpotreba || 0 : 0;
     return `
     <tr>
-      <td>${formatDate(t.datum)}</td><td>${t.vozidlo}</td><td>${t.ridic}</td><td>${t.misto}</td>
-      <td style="text-align:right">${t.litry} l${t.plna === false ? '<div style="font-size:11px; color:var(--dim);">nedoplněno</div>' : ''}</td>
+      <td>${formatDate(t.datum)}</td><td>${escH(t.vozidlo)}</td><td>${escH(t.ridic)}</td><td>${escH(t.misto)}</td>
+      <td style="text-align:right">${escH(t.litry)} l${t.plna === false ? '<div style="font-size:11px; color:var(--dim);">nedoplněno</div>' : ''}</td>
       <td style="text-align:right">${+t.tach > 0 ? (+t.tach).toLocaleString('cs-CZ') + ' km' : '<span style="color:var(--dim);">—</span>'}</td>
       <td style="text-align:right">${sp ? `<b style="color:${spotrebaBarva(sp.spotreba, norma)};">${sp.spotreba.toFixed(1)}</b> l/100<div style="font-size:11px; color:var(--dim);">ujeto ${sp.km.toLocaleString('cs-CZ')} km${norma ? ` · norma ${norma}` : ''}</div>` : '<span style="color:var(--dim);">—</span>'}</td>
       ${state.role === 'owner' ? `<td style="text-align:right"><b>${(+t.cenaCelkem).toLocaleString('cs-CZ')} Kč</b></td>` : ''}
       <td>${t.uctenka ? `<img src="${hAttr(t.uctenka)}" class="receipt-thumb" onclick="showReceipt(this.src)" alt="Účtenka">` : '<span style="color:var(--dim);font-size:12px;">—</span>'}</td>
       <td style="display:flex;gap:6px;">
-        <button class="btn btn-ghost btn-sm" onclick="editTank(${t.id})">Upravit</button>
-        <button class="btn btn-danger btn-sm" onclick="deleteTank(${t.id})">Smazat</button>
+        <button class="btn btn-ghost btn-sm" onclick="editTank(${+t.id})">Upravit</button>
+        <button class="btn btn-danger btn-sm" onclick="deleteTank(${+t.id})">Smazat</button>
       </td>
     </tr>
   `;}).join('');
@@ -3333,11 +3333,11 @@ function renderTankModal(t={}, zaJineho = false) {
         <h2>${zaJineho ? '⛽ Tankování za řidiče' : (t.id?'Upravit tankování':'Nové tankování')}</h2>
         <p class="modal-sub">${zaJineho ? 'Zapisuješ za JINÉHO řidiče, kterého jako vedoucí dopravy dozoruješ — ne za svou vlastní trasu.' : (t.id?'Uprav údaje o tankování.':'Zápis o tankování — klidně vyfoť účtenku.')}</p>
         <form id="tankForm">
-          <input type="hidden" name="editId" value="${t.id||''}">
+          <input type="hidden" name="editId" value="${escH(t.id||'')}">
           <input type="hidden" name="uctenkaData" id="uctenkaDataField" value="${hAttr(t.uctenka)}">
           <div class="form-cols-2">
-            <div class="form-row"><label>Datum *</label><input type="date" name="datum" value="${t.datum||dnes}" required></div>
-            <div class="form-row"><label>Místo *</label><input type="text" name="misto" required value="${t.misto||''}" placeholder="např. OMV Praha"></div>
+            <div class="form-row"><label>Datum *</label><input type="date" name="datum" value="${escH(t.datum||dnes)}" required></div>
+            <div class="form-row"><label>Místo *</label><input type="text" name="misto" required value="${escH(t.misto||'')}" placeholder="např. OMV Praha"></div>
           </div>
           <div class="form-cols-2">
             <div class="form-row"><label>Vozidlo *</label>
@@ -3345,7 +3345,7 @@ function renderTankModal(t={}, zaJineho = false) {
                 ${state.vozidla.filter(v => !jeNemotorove(v.typ)).map(v => {
                   const posledni = isDriver ? state.lastVozidloPerDriver[state.driverId] : null;
                   const selected = t.vozidlo ? v.spz === t.vozidlo : (posledni ? v.spz === posledni : false);
-                  return `<option ${selected?'selected':''}>${v.spz}</option>`;
+                  return `<option ${selected?'selected':''}>${escH(v.spz)}</option>`;
                 }).join('')}
               </select>
               ${!t.id && isDriver && state.lastVozidloPerDriver[state.driverId] ? '<span style="font-size:11px;color:var(--purple-light);">Předvyplněno podle posledního tankování</span>' : ''}
@@ -3357,18 +3357,18 @@ function renderTankModal(t={}, zaJineho = false) {
                   const s = kratkeJmenoRidice(r.jmeno);
                   const vlastni = String(r.id)===String(state.driverId);
                   const selected = t.ridic ? t.ridic === s : (!zaJineho && (isDriver || (isDispecer && vlastni)));
-                  return `<option value="${s}" ${selected?'selected':''}>${s}</option>`;
+                  return `<option value="${escH(s)}" ${selected?'selected':''}>${escH(s)}</option>`;
                 }).join('')}
               </select>
               ${isDispecer && !zaJineho ? '<span style="font-size:11px; color:var(--purple-light); display:block; margin-top:4px;">Tohle je tvůj vlastní záznam. Za jiného řidiče použij tlačítko „Tankování za řidiče" na dashboardu.</span>' : ''}
             </div>
           </div>
           <div class="form-cols-2">
-            <div class="form-row"><label>Litry *</label><input type="number" name="litry" step="0.01" required value="${t.litry||''}"></div>
-            <div class="form-row"><label>Cena celkem (Kč) *</label><input type="number" name="cenaCelkem" step="0.01" required value="${t.cenaCelkem||''}"></div>
+            <div class="form-row"><label>Litry *</label><input type="number" name="litry" step="0.01" required value="${escH(t.litry||'')}"></div>
+            <div class="form-row"><label>Cena celkem (Kč) *</label><input type="number" name="cenaCelkem" step="0.01" required value="${escH(t.cenaCelkem||'')}"></div>
           </div>
           <div class="form-cols-2">
-            <div class="form-row"><label>Stav tachometru (km)</label><input type="number" name="tach" min="0" step="1" value="${t.tach||''}" placeholder="přečti z palubní desky"></div>
+            <div class="form-row"><label>Stav tachometru (km)</label><input type="number" name="tach" min="0" step="1" value="${escH(t.tach||'')}" placeholder="přečti z palubní desky"></div>
             <div class="form-row"><label style="display:flex; align-items:center; gap:8px; cursor:pointer; margin-top:24px; text-transform:none; letter-spacing:0; font-size:13px;"><input type="checkbox" name="plna" ${t.plna === false ? '' : 'checked'} style="width:18px; height:18px;"> Natankováno do plné nádrže</label></div>
           </div>
           <div id="tankSpotrebaInfo" style="font-size:12px; color:var(--muted); margin:-4px 0 12px;"></div>
@@ -3533,8 +3533,8 @@ function renderVozidla() {
             const maTacho = TACHO_TYPY.includes(v.typ);
             const tachStav = tachStavVozidla(v.spz), sk = servisKmStav(v);
             return `
-            <tr style="cursor:pointer;" onclick="openVozidloDetail(${v.id})" title="Klikni pro historii tankování a spotřeby">
-              <td><b>${v.spz}</b><div style="font-size:11.5px; margin-top:2px;">${v.doprava==='mala'?'<span class="badge ok">📰 Malá</span>':v.doprava==='velka'?'<span class="badge warn">🚛 Velká</span>':''}${v.ridicId?` <span style="color:var(--muted);">👷 ${(state.ridici.find(r=>String(r.id)===String(v.ridicId))||{}).jmeno||''}</span>`:''}</div></td><td>${v.typ}</td><td>${v.znacka}</td>
+            <tr style="cursor:pointer;" onclick="openVozidloDetail(${+v.id})" title="Klikni pro historii tankování a spotřeby">
+              <td><b>${escH(v.spz)}</b><div style="font-size:11.5px; margin-top:2px;">${v.doprava==='mala'?'<span class="badge ok">📰 Malá</span>':v.doprava==='velka'?'<span class="badge warn">🚛 Velká</span>':''}${v.ridicId?` <span style="color:var(--muted);">👷 ${escH((state.ridici.find(r=>String(r.id)===String(v.ridicId))||{}).jmeno||'')}</span>`:''}</div></td><td>${escH(v.typ)}</td><td>${escH(v.znacka)}</td>
               <td>${formatDate(v.stk)} ${termBadge(v.stk)}</td>
               <td>${formatDate(v.pojistka)} ${termBadge(v.pojistka)}</td>
               <td>${v.dalnicniZnamka ? formatDate(v.dalnicniZnamka)+' '+termBadge(v.dalnicniZnamka) : '<span style="color:var(--dim);font-size:12px;">—</span>'}</td>
@@ -3549,12 +3549,12 @@ function renderVozidla() {
                 v.servisKm ? `Servis <b>${(+v.servisKm).toLocaleString('cs-CZ')} Kč/km</b>` : '',
                 v.fixniMesicne ? `Fixní <b>${(+v.fixniMesicne).toLocaleString('cs-CZ')} Kč/měs.</b>` : ''
               ].filter(Boolean).join('<br>') || '<span style="color:var(--dim);">—</span>'}</td>
-              <td style="color:var(--muted);font-size:12.5px;">${v.poznamka||'—'}</td>
+              <td style="color:var(--muted);font-size:12.5px;">${escH(v.poznamka||'—')}</td>
               <td style="display:flex;gap:6px;" onclick="event.stopPropagation()">
-                ${+v.servisPoKm > 0 ? `<button class="btn btn-ghost btn-sm" onclick="servisProveden(${v.id})">🔧 Servis proveden</button>` : ''}
-                ${maTacho ? `<button class="btn btn-ghost btn-sm" onclick="stazenoTachoDnes(${v.id})">📡 Staženo dnes</button>` : ''}
-                <button class="btn btn-ghost btn-sm" onclick="editVozidlo(${v.id})">Upravit</button>
-                <button class="btn btn-danger btn-sm" onclick="deleteVozidlo(${v.id})">Smazat</button>
+                ${+v.servisPoKm > 0 ? `<button class="btn btn-ghost btn-sm" onclick="servisProveden(${+v.id})">🔧 Servis proveden</button>` : ''}
+                ${maTacho ? `<button class="btn btn-ghost btn-sm" onclick="stazenoTachoDnes(${+v.id})">📡 Staženo dnes</button>` : ''}
+                <button class="btn btn-ghost btn-sm" onclick="editVozidlo(${+v.id})">Upravit</button>
+                <button class="btn btn-danger btn-sm" onclick="deleteVozidlo(${+v.id})">Smazat</button>
               </td>
             </tr>
           `;}).join('')}
@@ -3576,16 +3576,16 @@ function renderVozidloModal(v={}) {
         <h2 id="vozidloModalTitle">${v.id?'Upravit vozidlo':'Nové vozidlo'}</h2>
         <p class="modal-sub">Vyplň údaje o vozidle.</p>
         <form id="vozidloForm">
-          <input type="hidden" name="editId" value="${v.id||''}">
+          <input type="hidden" name="editId" value="${escH(v.id||'')}">
           <div class="form-cols-2">
-            <div class="form-row"><label>SPZ *</label><input type="text" name="spz" required value="${v.spz||''}" placeholder="např. 3C1 2345"></div>
+            <div class="form-row"><label>SPZ *</label><input type="text" name="spz" required value="${escH(v.spz||'')}" placeholder="např. 3C1 2345"></div>
             <div class="form-row"><label>Typ *</label>
               <select name="typ" required>
                 ${['Dodávka','Sólo','Kamion','Tahač','Návěs','Přípojný vlek','Jiné'].map(t=>`<option ${v.typ===t?'selected':''}>${t}</option>`).join('')}
               </select>
             </div>
           </div>
-          <div class="form-row"><label>Značka a model *</label><input type="text" name="znacka" required value="${v.znacka||''}" placeholder="např. Mercedes Sprinter 316"></div>
+          <div class="form-row"><label>Značka a model *</label><input type="text" name="znacka" required value="${escH(v.znacka||'')}" placeholder="např. Mercedes Sprinter 316"></div>
           <div class="form-cols-2">
             <div class="form-row"><label>Doprava</label>
               <select name="doprava">
@@ -3597,61 +3597,61 @@ function renderVozidloModal(v={}) {
             <div class="form-row"><label>Přiřazený řidič</label>
               <select name="ridicId">
                 <option value="">— zatím nikdo —</option>
-                ${state.ridici.map(r => `<option value="${r.id}" ${String(v.ridicId)===String(r.id)?'selected':''}>${r.jmeno}</option>`).join('')}
+                ${state.ridici.map(r => `<option value="${escH(r.id)}" ${String(v.ridicId)===String(r.id)?'selected':''}>${escH(r.jmeno)}</option>`).join('')}
               </select>
             </div>
           </div>
           <div class="form-cols-2">
-            <div class="form-row"><label>STK platná do</label><input type="date" name="stk" value="${v.stk||''}"></div>
-            <div class="form-row"><label>Pojistka platná do</label><input type="date" name="pojistka" value="${v.pojistka||''}"></div>
+            <div class="form-row"><label>STK platná do</label><input type="date" name="stk" value="${escH(v.stk||'')}"></div>
+            <div class="form-row"><label>Pojistka platná do</label><input type="date" name="pojistka" value="${escH(v.pojistka||'')}"></div>
           </div>
-          <div class="form-row"><label>Dálniční známka platná do</label><input type="date" name="dalnicniZnamka" value="${v.dalnicniZnamka||''}"></div>
+          <div class="form-row"><label>Dálniční známka platná do</label><input type="date" name="dalnicniZnamka" value="${escH(v.dalnicniZnamka||'')}"></div>
           <div class="form-row" id="tachoFieldWrap" style="${TACHO_TYPY.includes(v.typ)?'':'display:none;'}">
             <label>Poslední stažení tachografu</label>
-            <input type="date" name="posledniStazeniTacho" value="${v.posledniStazeniTacho||''}">
+            <input type="date" name="posledniStazeniTacho" value="${escH(v.posledniStazeniTacho||'')}">
             <span style="font-size:11.5px; color:var(--dim); margin-top:4px; display:block;">Povinné stahovat každých 90 dní. Jen u kamionu a tahače.</span>
           </div>
           <div class="form-row">
             <label>Amortizace (Kč/km)</label>
-            <input type="number" name="amortizaceKm" step="0.1" min="0" value="${v.amortizaceKm||''}" placeholder="např. 3.0">
+            <input type="number" name="amortizaceKm" step="0.1" min="0" value="${escH(v.amortizaceKm||'')}" placeholder="např. 3.0">
             <span style="font-size:11.5px; color:var(--dim); margin-top:4px; display:block;">Odhad opotřebení vozidla na kilometr — použije se pro výpočet zisku na jízdu.</span>
           </div>
           <div class="form-cols-2">
             <div class="form-row">
               <label>Mýto (Kč/km)</label>
-              <input type="number" name="mytoKm" step="0.01" min="0" value="${v.mytoKm||''}" placeholder="např. 2.5">
+              <input type="number" name="mytoKm" step="0.01" min="0" value="${escH(v.mytoKm||'')}" placeholder="např. 2.5">
             </div>
             <div class="form-row">
               <label>Průměrná spotřeba (l/100 km)</label>
-              <input type="number" name="prumernaSpotreba" step="0.1" min="0" value="${v.prumernaSpotreba||''}" placeholder="např. 28">
+              <input type="number" name="prumernaSpotreba" step="0.1" min="0" value="${escH(v.prumernaSpotreba||'')}" placeholder="např. 28">
             </div>
           </div>
           <div class="form-row">
             <label>Velikost palivové nádrže (l)</label>
-            <input type="number" name="objemNadrze" step="1" min="0" value="${v.objemNadrze||''}" placeholder="např. 400">
+            <input type="number" name="objemNadrze" step="1" min="0" value="${escH(v.objemNadrze||'')}" placeholder="např. 400">
           </div>
           <div class="form-cols-2">
             <div class="form-row">
               <label>Servis a pneu (Kč/km)</label>
-              <input type="number" name="servisKm" step="0.01" min="0" value="${v.servisKm||''}" placeholder="např. 1.2">
+              <input type="number" name="servisKm" step="0.01" min="0" value="${escH(v.servisKm||'')}" placeholder="např. 1.2">
             </div>
             <div class="form-row">
               <label>Fixní náklady (Kč/měsíc)</label>
-              <input type="number" name="fixniMesicne" step="1" min="0" value="${v.fixniMesicne||''}" placeholder="leasing, pojištění, daň…">
+              <input type="number" name="fixniMesicne" step="1" min="0" value="${escH(v.fixniMesicne||'')}" placeholder="leasing, pojištění, daň…">
             </div>
           </div>
           <div class="form-cols-2">
             <div class="form-row">
               <label>Servis po každých (km)</label>
-              <input type="number" name="servisPoKm" min="0" step="500" value="${v.servisPoKm||''}" placeholder="např. 15000">
+              <input type="number" name="servisPoKm" min="0" step="500" value="${escH(v.servisPoKm||'')}" placeholder="např. 15000">
             </div>
             <div class="form-row">
               <label>Tachometr při posledním servisu (km)</label>
-              <input type="number" name="servisTachStav" min="0" step="1" value="${v.servisTachStav||''}" placeholder="např. 120000">
+              <input type="number" name="servisTachStav" min="0" step="1" value="${escH(v.servisTachStav||'')}" placeholder="např. 120000">
             </div>
           </div>
           <p style="font-size:11.5px; color:var(--dim); margin:-6px 0 14px;">Tyhle sazby se používají v tlačítku „Dopočítat" ve financích jízdy a v přehledu nákladovosti a ziskovosti vozidel (Reporty). Vidí je jen majitel.</p>
-          <div class="form-row"><label>Poznámka</label><input type="text" name="poznamka" value="${v.poznamka||''}" placeholder="např. V provozu"></div>
+          <div class="form-row"><label>Poznámka</label><input type="text" name="poznamka" value="${escH(v.poznamka||'')}" placeholder="např. V provozu"></div>
           <div class="modal-actions">
             <button type="button" class="btn btn-ghost" onclick="closeModal('vozidloModal')">Zrušit</button>
             <button type="submit" class="btn btn-primary">${v.id?'Uložit změny':'Přidat vozidlo'}</button>
@@ -3725,7 +3725,7 @@ window.openVozidloDetail = function(id) {
     <div class="modal-overlay open" id="vozidloDetailModal"><div class="modal" style="max-width:820px;">
       <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:6px;">
         <div><h2 style="margin-bottom:2px;">🚛 ${escH(v.spz)} — ${escH(v.znacka || v.typ || '')}</h2>
-          <p class="modal-sub" style="margin-bottom:0;">${escH(v.typ || '')}${v.doprava === 'mala' ? ' · malá doprava' : v.doprava === 'velka' ? ' · velká doprava' : ''}${v.ridicId ? ` · 👷 ${escH(jmenoRidiceId(v.ridicId))}` : ''}${tachStav ? ` · tachometr ${tachStav.toLocaleString('cs-CZ')} km` : ''}${v.objemNadrze ? ` · nádrž ${v.objemNadrze} l` : ''}</p></div>
+          <p class="modal-sub" style="margin-bottom:0;">${escH(v.typ || '')}${v.doprava === 'mala' ? ' · malá doprava' : v.doprava === 'velka' ? ' · velká doprava' : ''}${v.ridicId ? ` · 👷 ${escH(jmenoRidiceId(v.ridicId))}` : ''}${tachStav ? ` · tachometr ${tachStav.toLocaleString('cs-CZ')} km` : ''}${v.objemNadrze ? ` · nádrž ${escH(v.objemNadrze)} l` : ''}</p></div>
         <button class="btn btn-ghost btn-sm" onclick="document.getElementById('vozidloDetailModal').remove()">✕</button>
       </div>
       <div class="metrics" style="margin:12px 0;">
@@ -3738,11 +3738,11 @@ window.openVozidloDetail = function(id) {
       ${mesice.length ? `
       <div style="font-size:11px; letter-spacing:1px; color:var(--muted); text-transform:uppercase; margin:6px 0 8px;">Po měsících</div>
       <table class="data-table" style="margin-bottom:16px;"><thead><tr><th>Měsíc</th><th style="text-align:right">Litry</th><th style="text-align:right">Ujeto km</th><th style="text-align:right">Spotřeba</th>${jeMajitel ? '<th style="text-align:right">Kč</th>' : ''}</tr></thead><tbody>
-        ${mesice.map(m => { const o = mes[m], s = o.km > 0 ? o.lSp / o.km * 100 : 0; const [y, mm] = m.split('-'); return `<tr><td>${nazvyMesicu[+mm - 1]} ${y}</td><td style="text-align:right">${Math.round(o.l).toLocaleString('cs-CZ')} l</td><td style="text-align:right">${o.km ? o.km.toLocaleString('cs-CZ') : '—'}</td><td style="text-align:right">${s ? `<b style="color:${spotrebaBarva(s, norma)};">${s.toFixed(1)}</b> l/100` : '—'}</td>${jeMajitel ? `<td style="text-align:right">${Math.round(o.kc).toLocaleString('cs-CZ')} Kč</td>` : ''}</tr>`; }).join('')}
+        ${mesice.map(m => { const o = mes[m], s = o.km > 0 ? o.lSp / o.km * 100 : 0; const [y, mm] = m.split('-'); return `<tr><td>${nazvyMesicu[+mm - 1]} ${escH(y)}</td><td style="text-align:right">${Math.round(o.l).toLocaleString('cs-CZ')} l</td><td style="text-align:right">${o.km ? o.km.toLocaleString('cs-CZ') : '—'}</td><td style="text-align:right">${s ? `<b style="color:${spotrebaBarva(s, norma)};">${s.toFixed(1)}</b> l/100` : '—'}</td>${jeMajitel ? `<td style="text-align:right">${Math.round(o.kc).toLocaleString('cs-CZ')} Kč</td>` : ''}</tr>`; }).join('')}
       </tbody></table>
       <div style="font-size:11px; letter-spacing:1px; color:var(--muted); text-transform:uppercase; margin-bottom:8px;">Historie tankování</div>
       <table class="data-table"><thead><tr><th>Datum</th><th>Řidič</th><th>Místo</th><th style="text-align:right">Litry</th><th style="text-align:right">Tachometr</th><th style="text-align:right">Ujeto</th><th style="text-align:right">Spotřeba</th>${jeMajitel ? '<th style="text-align:right">Kč</th>' : ''}</tr></thead><tbody>
-        ${tank.map(t => { const x = sp.get(t.id); return `<tr><td>${formatDate(t.datum)}</td><td>${escH(t.ridic)}</td><td>${escH(t.misto)}</td><td style="text-align:right">${t.litry} l${t.plna === false ? '<div style="font-size:11px; color:var(--dim);">nedoplněno</div>' : ''}</td><td style="text-align:right">${+t.tach > 0 ? (+t.tach).toLocaleString('cs-CZ') : '—'}</td><td style="text-align:right">${x ? x.km.toLocaleString('cs-CZ') + ' km' : '—'}</td><td style="text-align:right">${x ? `<b style="color:${spotrebaBarva(x.spotreba, norma)};">${x.spotreba.toFixed(1)}</b>` : '—'}</td>${jeMajitel ? `<td style="text-align:right">${(+t.cenaCelkem || 0).toLocaleString('cs-CZ')} Kč</td>` : ''}</tr>`; }).join('')}
+        ${tank.map(t => { const x = sp.get(t.id); return `<tr><td>${formatDate(t.datum)}</td><td>${escH(t.ridic)}</td><td>${escH(t.misto)}</td><td style="text-align:right">${escH(t.litry)} l${t.plna === false ? '<div style="font-size:11px; color:var(--dim);">nedoplněno</div>' : ''}</td><td style="text-align:right">${+t.tach > 0 ? (+t.tach).toLocaleString('cs-CZ') : '—'}</td><td style="text-align:right">${x ? x.km.toLocaleString('cs-CZ') + ' km' : '—'}</td><td style="text-align:right">${x ? `<b style="color:${spotrebaBarva(x.spotreba, norma)};">${x.spotreba.toFixed(1)}</b>` : '—'}</td>${jeMajitel ? `<td style="text-align:right">${(+t.cenaCelkem || 0).toLocaleString('cs-CZ')} Kč</td>` : ''}</tr>`; }).join('')}
       </tbody></table>` : ''}
     </div></div>`);
 };
@@ -3796,20 +3796,20 @@ function renderRidici() {
             const stats = ridicStats(r);
             return `
             <tr>
-              <td><b>${r.jmeno}</b> ${r.vedouciDopravy ? '<span class="badge info" title="Vedoucí dopravy — zapisuje i za jiné řidiče, bez financí">🧭 vedoucí</span>' : ''}
+              <td><b>${escH(r.jmeno)}</b> ${r.vedouciDopravy ? '<span class="badge info" title="Vedoucí dopravy — zapisuje i za jiné řidiče, bez financí">🧭 vedoucí</span>' : ''}
                 ${r.malaDoprava ? '<span class="badge ok" title="Jezdí malou dopravu">📰 Malá</span>' : ''}${r.velkaDoprava ? '<span class="badge warn" title="Jezdí velkou dopravu">🚛 Velká</span>' : ''}${r.eon ? '<span class="badge info" title="Trasa 20001+ (Eon)">🚐 Eon</span>' : ''}</td>
-              <td><a href="tel:${r.telefon.replace(/\s/g,'')}" style="color:var(--cyan);">${r.telefon}</a></td>
-              <td><span class="badge info">${r.skupina}</span></td>
+              <td><a href="tel:${escH(r.telefon.replace(/\s/g,''))}" style="color:var(--cyan);">${escH(r.telefon)}</a></td>
+              <td><span class="badge info">${escH(r.skupina)}</span></td>
               <td style="text-align:right">${stats.pocetJizd}</td>
               <td style="text-align:right">${stats.kmCelkem.toLocaleString('cs-CZ')}</td>
               <td style="text-align:right">${stats.pocetJizdSFinance>0 ? `<b style="color:${stats.zisk>=0?'var(--green)':'var(--red)'};">${stats.zisk.toLocaleString('cs-CZ')} Kč</b>` : '<span style="color:var(--dim);font-size:12px;">—</span>'}</td>
               <td>${termBadge(r.kartaRidice)||''} ${termBadge(r.profesniPrukaz)||''} ${!termBadge(r.kartaRidice)&&!termBadge(r.profesniPrukaz)?'<span class="badge ok">OK</span>':''}</td>
               <td>${r.posledniStazeniKarty ? formatDate(r.posledniStazeniKarty)+' '+stazeniBadge(r.posledniStazeniKarty,28) : '<span style="color:var(--dim);font-size:12px;">nikdy</span>'}</td>
               <td style="display:flex;gap:6px;">
-                <button class="btn btn-ghost btn-sm" onclick="openRidicDetail(${r.id})">📊 Přehled</button>
-                <button class="btn btn-ghost btn-sm" onclick="stazenoKartaDnes(${r.id})">📥 Staženo dnes</button>
-                <button class="btn btn-ghost btn-sm" onclick="editRidic(${r.id})">Upravit</button>
-                <button class="btn btn-danger btn-sm" onclick="deleteRidic(${r.id})">Smazat</button>
+                <button class="btn btn-ghost btn-sm" onclick="openRidicDetail(${+r.id})">📊 Přehled</button>
+                <button class="btn btn-ghost btn-sm" onclick="stazenoKartaDnes(${+r.id})">📥 Staženo dnes</button>
+                <button class="btn btn-ghost btn-sm" onclick="editRidic(${+r.id})">Upravit</button>
+                <button class="btn btn-danger btn-sm" onclick="deleteRidic(${+r.id})">Smazat</button>
               </td>
             </tr>
           `;}).join('')}
@@ -3896,8 +3896,8 @@ window.openRidicDetail = function(id) {
   document.getElementById('ridicDetailContent').innerHTML = `
     <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:6px;">
       <div>
-        <h2 style="margin-bottom:2px;">👷 ${r.jmeno}</h2>
-        <p class="modal-sub" style="margin-bottom:0;">${r.skupina} · <a href="tel:${r.telefon.replace(/\s/g,'')}" style="color:var(--cyan);">${r.telefon}</a></p>
+        <h2 style="margin-bottom:2px;">👷 ${escH(r.jmeno)}</h2>
+        <p class="modal-sub" style="margin-bottom:0;">${escH(r.skupina)} · <a href="tel:${escH(r.telefon.replace(/\s/g,''))}" style="color:var(--cyan);">${escH(r.telefon)}</a></p>
       </div>
       <button class="btn btn-ghost btn-sm" onclick="closeModal('ridicDetailModal')">✕ Zavřít</button>
     </div>
@@ -3925,8 +3925,8 @@ window.openRidicDetail = function(id) {
         ${s.jizdy.slice(0,5).map(j => `
           <tr>
             <td>${formatDate(j.datum)}</td>
-            <td>${j.trasaOd} → ${j.trasaDo}</td>
-            <td style="text-align:right">${j.km}</td>
+            <td>${escH(j.trasaOd)} → ${escH(j.trasaDo)}</td>
+            <td style="text-align:right">${escH(j.km)}</td>
             <td style="text-align:right">${ziskBadge(j.financni)}</td>
           </tr>
         `).join('') || `<tr><td colspan="4" class="empty-state">Žádné jízdy</td></tr>`}
@@ -3940,9 +3940,9 @@ window.openRidicDetail = function(id) {
         ${s.tankovani.slice(0,5).map(t => `
           <tr>
             <td>${formatDate(t.datum)}</td>
-            <td>${t.vozidlo}</td>
-            <td>${t.misto}</td>
-            <td style="text-align:right">${t.litry} l</td>
+            <td>${escH(t.vozidlo)}</td>
+            <td>${escH(t.misto)}</td>
+            <td style="text-align:right">${escH(t.litry)} l</td>
             <td style="text-align:right"><b>${(+t.cenaCelkem).toLocaleString('cs-CZ')} Kč</b></td>
           </tr>
         `).join('') || `<tr><td colspan="5" class="empty-state">Žádné tankování</td></tr>`}
@@ -3960,10 +3960,10 @@ function renderRidicModal(r={}) {
         <h2>${r.id?'Upravit řidiče':'Nový řidič'}</h2>
         <p class="modal-sub">Vyplň údaje o řidiči.</p>
         <form id="ridicForm">
-          <input type="hidden" name="editId" value="${r.id||''}">
+          <input type="hidden" name="editId" value="${escH(r.id||'')}">
           <div class="form-cols-2">
-            <div class="form-row"><label>Jméno a příjmení *</label><input type="text" name="jmeno" required value="${r.jmeno||''}" placeholder="např. Jan Novák"></div>
-            <div class="form-row"><label>Telefon *</label><input type="tel" name="telefon" required value="${r.telefon||''}" placeholder="+420 601 111 222"></div>
+            <div class="form-row"><label>Jméno a příjmení *</label><input type="text" name="jmeno" required value="${escH(r.jmeno||'')}" placeholder="např. Jan Novák"></div>
+            <div class="form-row"><label>Telefon *</label><input type="tel" name="telefon" required value="${escH(r.telefon||'')}" placeholder="+420 601 111 222"></div>
           </div>
           <div class="form-row"><label>Skupina *</label>
             <select name="skupina" required>
@@ -3971,12 +3971,12 @@ function renderRidicModal(r={}) {
             </select>
           </div>
           <div class="form-cols-2">
-            <div class="form-row"><label>Karta řidiče platná do *</label><input type="date" name="kartaRidice" required value="${r.kartaRidice||''}"></div>
-            <div class="form-row"><label>Profesní průkaz platný do *</label><input type="date" name="profesniPrukaz" required value="${r.profesniPrukaz||''}"></div>
+            <div class="form-row"><label>Karta řidiče platná do *</label><input type="date" name="kartaRidice" required value="${escH(r.kartaRidice||'')}"></div>
+            <div class="form-row"><label>Profesní průkaz platný do *</label><input type="date" name="profesniPrukaz" required value="${escH(r.profesniPrukaz||'')}"></div>
           </div>
           <div class="form-row">
             <label>Poslední stažení karty řidiče</label>
-            <input type="date" name="posledniStazeniKarty" value="${r.posledniStazeniKarty||''}">
+            <input type="date" name="posledniStazeniKarty" value="${escH(r.posledniStazeniKarty||'')}">
             <span style="font-size:11.5px; color:var(--dim); margin-top:4px; display:block;">Povinné stahovat každých 28 dní.</span>
           </div>
           <div class="form-row" style="flex-direction:row; align-items:center; gap:10px;">
@@ -3986,8 +3986,8 @@ function renderRidicModal(r={}) {
           <p style="font-size:11.5px; color:var(--dim); margin:-6px 0 14px;">Navíc k vlastní trase smí zapisovat jízdy, tankování a objížďky i za ostatní řidiče (bez přístupu k financím, cenám a nákladům).</p>
           <div style="font-size:11px; letter-spacing:1px; color:var(--muted); text-transform:uppercase; margin:6px 0 8px;">Náklady na řidiče (vidí jen majitel)</div>
           <div class="form-cols-2">
-            <div class="form-row"><label>Denní náklad / odměna (Kč za den)</label><input type="number" name="denniNakladRidice" step="1" min="0" value="${r.denniNakladRidice||''}" placeholder="např. 1200"></div>
-            <div class="form-row"><label>Měsíční mzda (Kč)</label><input type="number" name="mesicniMzda" step="1" min="0" value="${r.mesicniMzda||''}" placeholder="např. 35000"></div>
+            <div class="form-row"><label>Denní náklad / odměna (Kč za den)</label><input type="number" name="denniNakladRidice" step="1" min="0" value="${escH(r.denniNakladRidice||'')}" placeholder="např. 1200"></div>
+            <div class="form-row"><label>Měsíční mzda (Kč)</label><input type="number" name="mesicniMzda" step="1" min="0" value="${escH(r.mesicniMzda||'')}" placeholder="např. 35000"></div>
           </div>
           <p style="font-size:11.5px; color:var(--dim); margin:-6px 0 14px;">U velké dopravy se z toho předvyplní „Náklad na řidiče" ve financích jízdy (tlačítko Dopočítat). Denní náklad má přednost; když je zadaná jen mzda, počítá se mzda ÷ 22 pracovních dní.</p>
           <div style="font-size:11px; letter-spacing:1px; color:var(--muted); text-transform:uppercase; margin:6px 0 8px;">Zařazení (řidič si malou/velkou umí přepnout i sám ze svého přístupu)</div>
@@ -4016,7 +4016,7 @@ window.openPinDialog = function(target, komu) {
   const stare = document.getElementById('pinDialog'); if (stare) stare.remove();
   document.body.insertAdjacentHTML('beforeend', `
     <div class="modal-overlay open" id="pinDialog"><div class="modal" style="max-width:380px;">
-      <h2>🔑 Nový PIN</h2><p class="modal-sub">Čtyřmístný PIN pro ${komu}.</p>
+      <h2>🔑 Nový PIN</h2><p class="modal-sub">Čtyřmístný PIN pro ${escH(komu)}.</p>
       <div class="form-row"><input type="text" id="pinDialogInput" inputmode="numeric" maxlength="4" class="pin-input" autocomplete="off" placeholder="• • • •"></div>
       <p id="pinDialogErr" style="display:none; color:var(--red); font-size:12.5px;"></p>
       <div class="modal-actions"><button class="btn btn-ghost" id="pinDialogCancel">Zrušit</button><button class="btn btn-primary" id="pinDialogOk">Uložit PIN</button></div>
@@ -4164,17 +4164,17 @@ function zakazkaKartaFull(z) {
   return `
     <div style="background:${bg};border:1px solid ${col};border-radius:14px;padding:18px 20px;">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-        <span style="font-size:10.5px;font-weight:700;color:${col};letter-spacing:1px;">${z.stav.toUpperCase()}</span>
+        <span style="font-size:10.5px;font-weight:700;color:${col};letter-spacing:1px;">${escH(z.stav.toUpperCase())}</span>
         <span style="font-size:11px;color:var(--dim);">${formatDate(z.datum)}</span>
       </div>
-      <div style="font-weight:800;font-size:16px;color:var(--white);margin-bottom:5px;">${z.klient}</div>
-      <div style="font-size:13px;color:var(--muted);margin-bottom:4px;">📍 ${z.trasa}</div>
-      ${z.poznamka?`<div style="font-size:12px;color:var(--dim);margin-bottom:8px;">📝 ${z.poznamka}</div>`:''}
+      <div style="font-weight:800;font-size:16px;color:var(--white);margin-bottom:5px;">${escH(z.klient)}</div>
+      <div style="font-size:13px;color:var(--muted);margin-bottom:4px;">📍 ${escH(z.trasa)}</div>
+      ${z.poznamka?`<div style="font-size:12px;color:var(--dim);margin-bottom:8px;">📝 ${escH(z.poznamka)}</div>`:''}
       <div style="display:flex;justify-content:space-between;align-items:center;margin-top:10px;padding-top:10px;border-top:1px solid rgba(255,255,255,0.08);">
         <span style="font-size:16px;font-weight:800;color:var(--white);">${(+z.cena||0).toLocaleString('cs-CZ')} Kč</span>
         <div style="display:flex;gap:6px;">
-          <button class="btn btn-ghost btn-sm" onclick="editZakazka(${z.id})">Upravit</button>
-          <button class="btn btn-danger btn-sm" onclick="deleteZakazka(${z.id})">Smazat</button>
+          <button class="btn btn-ghost btn-sm" onclick="editZakazka(${+z.id})">Upravit</button>
+          <button class="btn btn-danger btn-sm" onclick="deleteZakazka(${+z.id})">Smazat</button>
         </div>
       </div>
     </div>
@@ -4191,22 +4191,22 @@ function renderZakazkaModal(z={}) {
         <h2>${z.id?'Upravit zakázku':'Nová zakázka'}</h2>
         <p class="modal-sub">Vyplň údaje o zakázce.</p>
         <form id="zakazkaForm">
-          <input type="hidden" name="editId" value="${z.id||''}">
-          <div class="form-row"><label>Klient *</label><input type="text" name="klient" required value="${z.klient||''}" placeholder="např. Výrobní firma Brno"></div>
+          <input type="hidden" name="editId" value="${escH(z.id||'')}">
+          <div class="form-row"><label>Klient *</label><input type="text" name="klient" required value="${escH(z.klient||'')}" placeholder="např. Výrobní firma Brno"></div>
           <div class="form-cols-2">
-            <div class="form-row"><label>Odkud *</label><input type="text" name="trasaOd" required value="${(z.trasa||'').split(' → ')[0]||''}" placeholder="např. Brno"></div>
-            <div class="form-row"><label>Kam *</label><input type="text" name="trasaDo" required value="${(z.trasa||'').split(' → ')[1]||''}" placeholder="např. Vídeň"></div>
+            <div class="form-row"><label>Odkud *</label><input type="text" name="trasaOd" required value="${escH((z.trasa||'').split(' → ')[0]||'')}" placeholder="např. Brno"></div>
+            <div class="form-row"><label>Kam *</label><input type="text" name="trasaDo" required value="${escH((z.trasa||'').split(' → ')[1]||'')}" placeholder="např. Vídeň"></div>
           </div>
           <div class="form-cols-2">
-            <div class="form-row"><label>Datum *</label><input type="date" name="datum" value="${z.datum||dnes}" required></div>
+            <div class="form-row"><label>Datum *</label><input type="date" name="datum" value="${escH(z.datum||dnes)}" required></div>
             <div class="form-row"><label>Stav *</label>
               <select name="stav" required>
                 ${['Naplánováno','Probíhá','Dokončeno','Zrušeno'].map(s=>`<option ${z.stav===s?'selected':''}>${s}</option>`).join('')}
               </select>
             </div>
           </div>
-          <div class="form-row"><label>Cena (Kč)</label><input type="number" name="cena" min="0" value="${z.cena||''}" placeholder="např. 12500"></div>
-          <div class="form-row"><label>Poznámka</label><textarea name="poznamka" rows="2">${z.poznamka||''}</textarea></div>
+          <div class="form-row"><label>Cena (Kč)</label><input type="number" name="cena" min="0" value="${escH(z.cena||'')}" placeholder="např. 12500"></div>
+          <div class="form-row"><label>Poznámka</label><textarea name="poznamka" rows="2">${escH(z.poznamka||'')}</textarea></div>
           <div class="modal-actions">
             <button type="button" class="btn btn-ghost" onclick="closeModal('zakazkaModal')">Zrušit</button>
             <button type="submit" class="btn btn-primary">${z.id?'Uložit změny':'Přidat zakázku'}</button>
@@ -4491,7 +4491,7 @@ function renderEonKarta(year, month, ctx) {
       <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:6px;">
         <div>
           <h3 style="margin-bottom:4px;">🚐 Trasa 20001+ (Eon) — paušál</h3>
-          <p class="csub" style="margin-bottom:0;">Zaškrtni dny, kdy trasa jela. Nic jiného se nezadává.${ctx === 'mala' ? (jmena.length ? ` Své dny zadává ${jmena.join(', ')}.` : ' Zatím k ní není přiřazen žádný řidič (v Řidiči → Upravit).') : ''}</p>
+          <p class="csub" style="margin-bottom:0;">Zaškrtni dny, kdy trasa jela. Nic jiného se nezadává.${ctx === 'mala' ? (jmena.length ? ` Své dny zadává ${escH(jmena.join(', '))}.` : ' Zatím k ní není přiřazen žádný řidič (v Řidiči → Upravit).') : ''}</p>
         </div>
         <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
           <button class="btn btn-ghost btn-sm" id="btnEonPred">←</button>
@@ -4794,7 +4794,7 @@ function renderHromadnaObjizdkaModal() {
             <label>Řidič po dobu objížďky</label>
             <select id="hoRidic">
               <option value="">— ponechat stávající —</option>
-              ${state.ridici.map(r => `<option value="${r.jmeno}">${r.jmeno}</option>`).join('')}
+              ${state.ridici.map(r => `<option value="${escH(r.jmeno)}">${escH(r.jmeno)}</option>`).join('')}
             </select>
           </div>
         </div>
@@ -4846,7 +4846,7 @@ function bindHromadnaObjizdka() {
       kcInfo = 'Trasa má paušál — objížďka neovlivní příjem, ale zapíše se pro přehled km.';
     } else {
       kcCelkem = dny.length * km * (+cfg.cenaZaKm || 0);
-      kcInfo = `${dny.length} jízdních dnů × ${km} km × ${cfg.cenaZaKm||0} Kč/km = <b style="color:var(--amber); font-size:15px;">${kcCelkem.toLocaleString('cs-CZ')} Kč navíc</b>`;
+      kcInfo = `${dny.length} jízdních dnů × ${km} km × ${escH(cfg.cenaZaKm||0)} Kč/km = <b style="color:var(--amber); font-size:15px;">${kcCelkem.toLocaleString('cs-CZ')} Kč navíc</b>`;
     }
     preview.innerHTML = `
       <div style="margin-bottom:6px;">📅 Zapíše se na <b>${dny.length} jízdních dnů</b> (${formatDate(od)} – ${formatDate(doD)})</div>
@@ -4907,7 +4907,7 @@ window.openMalaDopravaDen = function(iso) {
       <span style="font-size:13px; font-weight:600;">Celý den nejelo (sníh, kalamita, PNS nevydala)</span>
     </label>
 
-    <div class="mapa-panel-misto" data-scope="den:${iso}" style="margin-bottom:14px;"></div>
+    <div class="mapa-panel-misto" data-scope="den:${escH(iso)}" style="margin-bottom:14px;"></div>
 
     <div id="malaRoutesList" style="display:flex; flex-direction:column; gap:6px; margin-bottom:16px; ${PNS_ROUTES.every(r => vyjimky[r] && vyjimky[r].nejelo) ? 'opacity:0.4;' : ''}">
       ${PNS_ROUTES.map(route => {
@@ -4916,8 +4916,8 @@ window.openMalaDopravaDen = function(iso) {
         const eff = efektivniTrasaDen(route, iso);
         const pravidlo = ridicTrasyDen(route, iso);   // kdo by jel bez ruční výjimky (stálý řidič, nebo zástup za volno)
         const cenaInfo = cfg.cenovyModel === 'pausal'
-          ? `paušál ${cfg.pausalZaDen||0} Kč/den`
-          : `${cfg.cenaZaKm||0} Kč/km × ${cfg.kmZaDen||0} km`;
+          ? `paušál ${escH(cfg.pausalZaDen||0)} Kč/den`
+          : `${escH(cfg.cenaZaKm||0)} Kč/km × ${escH(cfg.kmZaDen||0)} km`;
         return `
         <div class="mala-route-row" data-route="${route}" style="background:var(--card); border-radius:8px; border:1px solid ${maVyjimku?'var(--amber)':'var(--border-c)'};">
           <div style="display:flex; align-items:center; gap:10px; padding:9px 12px;">
@@ -4926,7 +4926,7 @@ window.openMalaDopravaDen = function(iso) {
               <div style="font-size:10.5px; color:var(--dim);">${cenaInfo}</div>
             </div>
             <div style="flex:1; font-size:12.5px; color:var(--ice);">
-              👷 ${eff.ridic || (eff.zastupZa ? '<span style="color:var(--red);">— bez zástupu —</span>' : '— bez stálého řidiče —')}${eff.zastupZa ? ` <span style="color:var(--muted);">· za ${escH(eff.zastupZa)} 🌴</span>` : ''}
+              👷 ${escH(eff.ridic) || (eff.zastupZa ? '<span style="color:var(--red);">— bez zástupu —</span>' : '— bez stálého řidiče —')}${eff.zastupZa ? ` <span style="color:var(--muted);">· za ${escH(eff.zastupZa)} 🌴</span>` : ''}
               ${eff.objizdkaKm>0 ? `<span style="color:var(--amber);"> · +${eff.objizdkaKm} km objížďka${cfg.cenovyModel!=='pausal' ? ' (+'+(eff.objizdkaKm*(+cfg.cenaZaKm||0)).toLocaleString('cs-CZ')+' Kč)' : ''}</span>` : ''}
               ${eff.kmSkutecne > 0 ? `<span style="color:var(--ice);"> · najeto ${eff.kmSkutecne} km (tachometr ${(+vyjimky[route].tachOd).toLocaleString('cs-CZ')} → ${(+vyjimky[route].tachDo).toLocaleString('cs-CZ')}${vyjimky[route].vozidlo ? ', ' + escH(vyjimky[route].vozidlo) : ''})</span>` : ''}
               ${eff.nejelo ? `<span style="color:var(--red);"> · nejelo</span>` : ''}
@@ -4938,13 +4938,13 @@ window.openMalaDopravaDen = function(iso) {
               <div class="form-row" style="margin-bottom:0; flex:1; min-width:140px;">
                 <label style="font-size:11px;">Řidič (zástup)</label>
                 <select class="mala-edit-ridic" data-route="${route}">
-                  <option value="">${pravidlo.zastupZa ? `— podle volna (${escH(pravidlo.ridic || 'bez zástupu')}) —` : `— stálý (${cfg.stalyRidic||'nenastaven'}) —`}</option>
-                  ${state.ridici.map(r => `<option value="${r.jmeno}" ${vyjimky[route]&&vyjimky[route].ridic===r.jmeno?'selected':''}>${r.jmeno}</option>`).join('')}
+                  <option value="">${pravidlo.zastupZa ? `— podle volna (${escH(pravidlo.ridic || 'bez zástupu')}) —` : `— stálý (${escH(cfg.stalyRidic||'nenastaven')}) —`}</option>
+                  ${state.ridici.map(r => `<option value="${escH(r.jmeno)}" ${vyjimky[route]&&vyjimky[route].ridic===r.jmeno?'selected':''}>${escH(r.jmeno)}</option>`).join('')}
                 </select>
               </div>
               <div class="form-row" style="margin-bottom:0; width:90px;">
                 <label style="font-size:11px;">Km navíc</label>
-                <input type="number" class="mala-edit-objizdka" data-route="${route}" data-cena-km="${cfg.cenaZaKm||0}" data-model="${cfg.cenovyModel}" min="0" step="1" value="${vyjimky[route]&&vyjimky[route].objizdkaKm||''}" placeholder="0">
+                <input type="number" class="mala-edit-objizdka" data-route="${route}" data-cena-km="${escH(cfg.cenaZaKm||0)}" data-model="${escH(cfg.cenovyModel)}" min="0" step="1" value="${escH(vyjimky[route]&&vyjimky[route].objizdkaKm||'')}" placeholder="0">
               </div>
               <div style="min-width:90px; padding-bottom:9px;">
                 <span style="font-size:10.5px; color:var(--dim); display:block;">Vícenáklad</span>
@@ -4965,10 +4965,10 @@ window.openMalaDopravaDen = function(iso) {
     <div style="font-size:11px; letter-spacing:1px; color:var(--muted); text-transform:uppercase; margin-bottom:10px; padding-top:14px; border-top:1px solid var(--border-c);">Náklady dne navíc (nepovinné)</div>
 
     <div class="form-cols-2">
-      <div class="form-row"><label>Mimořádné náklady na řidiče (Kč)</label><input type="number" id="malaNakladyRidic" step="1" min="0" value="${(state.malaDoprava[iso]&&state.malaDoprava[iso].nakladyRidic)||''}"></div>
-      <div class="form-row"><label>Mimořádné náklady na auto (Kč)</label><input type="number" id="malaNakladyAuto" step="1" min="0" value="${(state.malaDoprava[iso]&&state.malaDoprava[iso].nakladyAuto)||''}"></div>
+      <div class="form-row"><label>Mimořádné náklady na řidiče (Kč)</label><input type="number" id="malaNakladyRidic" step="1" min="0" value="${escH((state.malaDoprava[iso]&&state.malaDoprava[iso].nakladyRidic)||'')}"></div>
+      <div class="form-row"><label>Mimořádné náklady na auto (Kč)</label><input type="number" id="malaNakladyAuto" step="1" min="0" value="${escH((state.malaDoprava[iso]&&state.malaDoprava[iso].nakladyAuto)||'')}"></div>
     </div>
-    <div class="form-row"><label>Ostatní mimořádné náklady (Kč)</label><input type="number" id="malaNakladyOstatni" step="1" min="0" value="${(state.malaDoprava[iso]&&state.malaDoprava[iso].nakladyOstatni)||''}"></div>
+    <div class="form-row"><label>Ostatní mimořádné náklady (Kč)</label><input type="number" id="malaNakladyOstatni" step="1" min="0" value="${escH((state.malaDoprava[iso]&&state.malaDoprava[iso].nakladyOstatni)||'')}"></div>
 
     <div id="malaZiskPreview" style="margin:14px 0 4px; padding:14px 16px; background:var(--card); border-radius:var(--radius-sm); border:1px solid var(--border-c);"></div>
 
@@ -5164,12 +5164,12 @@ window.openTrasaDetail = function(route) {
     </div>
 
     <div id="polaKm" class="form-cols-2" style="${cfg.cenovyModel==='pausal'?'display:none;':''}">
-      <div class="form-row"><label>Cena za km (Kč)</label><input type="number" id="trasaCenaZaKm" step="0.1" min="0" value="${cfg.cenaZaKm||''}"></div>
-      <div class="form-row"><label>Počet km trasy (za den)</label><input type="number" id="trasaKmZaDen" step="0.1" min="0" value="${cfg.kmZaDen||''}"></div>
+      <div class="form-row"><label>Cena za km (Kč)</label><input type="number" id="trasaCenaZaKm" step="0.1" min="0" value="${escH(cfg.cenaZaKm||'')}"></div>
+      <div class="form-row"><label>Počet km trasy (za den)</label><input type="number" id="trasaKmZaDen" step="0.1" min="0" value="${escH(cfg.kmZaDen||'')}"></div>
     </div>
     <div id="poleParusal" class="form-row" style="${cfg.cenovyModel!=='pausal'?'display:none;':''}">
       <label>Denní paušál od klienta — příjem (Kč za den)</label>
-      <input type="number" id="trasaPausalZaDen" step="1" min="0" value="${cfg.pausalZaDen||''}">
+      <input type="number" id="trasaPausalZaDen" step="1" min="0" value="${escH(cfg.pausalZaDen||'')}">
     </div>
 
     <div class="form-cols-2">
@@ -5177,17 +5177,17 @@ window.openTrasaDetail = function(route) {
         <label>Stálý řidič</label>
         <select id="trasaStalyRidic">
           <option value="">— nevybráno —</option>
-          ${state.ridici.map(r => `<option value="${r.jmeno}" ${cfg.stalyRidic===r.jmeno?'selected':''}>${r.jmeno}</option>`).join('')}
+          ${state.ridici.map(r => `<option value="${escH(r.jmeno)}" ${cfg.stalyRidic===r.jmeno?'selected':''}>${escH(r.jmeno)}</option>`).join('')}
         </select>
       </div>
       <div class="form-row">
         <label>Odměna řidiče za den (Kč)</label>
-        <input type="number" id="trasaOdmenaRidice" step="1" min="0" value="${cfg.odmenaRidiceZaDen||''}">
+        <input type="number" id="trasaOdmenaRidice" step="1" min="0" value="${escH(cfg.odmenaRidiceZaDen||'')}">
       </div>
     </div>
     <div class="form-row">
       <label>Ostatní náklady za den (palivo, auto… Kč)</label>
-      <input type="number" id="trasaOdhadNakladu" step="1" min="0" value="${cfg.odhadNakladuZaDen||''}">
+      <input type="number" id="trasaOdhadNakladu" step="1" min="0" value="${escH(cfg.odhadNakladuZaDen||'')}">
     </div>
 
     <div style="font-size:11px; letter-spacing:1px; color:var(--muted); text-transform:uppercase; margin:6px 0 10px; padding-top:14px; border-top:1px solid var(--border-c);">Mapa trasy</div>
@@ -5217,7 +5217,7 @@ window.openTrasaDetail = function(route) {
       <div class="metric"><div class="m-label">Náklady</div><div class="m-value">${nakladyCelkem.toLocaleString('cs-CZ')} Kč</div><div class="m-delta neutral">odměna řidiče + ostatní</div></div>
       <div class="metric"><div class="m-label">Zisk</div><div class="m-value" style="color:${ziskTrasy>=0?'var(--green)':'var(--red)'};">${ziskTrasy.toLocaleString('cs-CZ')} Kč</div></div>
     </div>
-    ${ridicSouhrn ? `<p style="font-size:12px; color:var(--muted); margin-bottom:14px;">👷 Jezdili: ${ridicSouhrn}</p>` : ''}
+    ${ridicSouhrn ? `<p style="font-size:12px; color:var(--muted); margin-bottom:14px;">👷 Jezdili: ${escH(ridicSouhrn)}</p>` : ''}
     ${dnySTach ? `<p style="font-size:12px; color:var(--ice); margin-bottom:14px;">🧭 Podle tachometru z hlášení řidiče (${dnySTach} ${dnySTach===1?'den':'dní'}): skutečně najeto ${kmSkutecneCelkem.toLocaleString('cs-CZ')} km, plán trasy ${(dnySTach*(+cfg.kmZaDen||0)).toLocaleString('cs-CZ')} km.</p>` : ''}
     ${kmObjizdkaCelkem > 0 && cfg.cenovyModel !== 'pausal' ? `<p style="font-size:12px; color:var(--amber); margin-bottom:14px;">🛣️ Objížďky tento měsíc: ${kmObjizdkaCelkem} km navíc = ${(kmObjizdkaCelkem*(+cfg.cenaZaKm||0)).toLocaleString('cs-CZ')} Kč navíc</p>` : ''}
 
@@ -5226,7 +5226,7 @@ window.openTrasaDetail = function(route) {
       <table class="data-table">
         <thead><tr><th>Datum</th><th>Řidič</th><th>Km navíc</th><th style="text-align:right">Vícenáklad</th></tr></thead>
         <tbody>
-          ${vyjimkyList.map(o => `<tr><td>${formatDate(o.iso)}</td><td>${o.ridic}</td><td>${o.nejelo?'<span style="color:var(--red);">Nejelo</span>':(o.extra>0?'+'+o.extra+' km':(o.najeto?'najeto '+o.najeto+' km':'zástup'))}</td><td style="text-align:right">${(!o.nejelo && o.extra>0 && cfg.cenovyModel!=='pausal')?('+'+(o.extra*(+cfg.cenaZaKm||0)).toLocaleString('cs-CZ')+' Kč'):'—'}</td></tr>`).join('')}
+          ${vyjimkyList.map(o => `<tr><td>${formatDate(o.iso)}</td><td>${escH(o.ridic)}</td><td>${o.nejelo?'<span style="color:var(--red);">Nejelo</span>':(o.extra>0?'+'+o.extra+' km':(o.najeto?'najeto '+o.najeto+' km':'zástup'))}</td><td style="text-align:right">${(!o.nejelo && o.extra>0 && cfg.cenovyModel!=='pausal')?('+'+(o.extra*(+cfg.cenaZaKm||0)).toLocaleString('cs-CZ')+' Kč'):'—'}</td></tr>`).join('')}
         </tbody>
       </table>
     ` : `<p style="font-size:12.5px; color:var(--dim); font-style:italic;">Tento měsíc žádné výjimky — jelo se podle výchozího nastavení.</p>`}
@@ -5245,7 +5245,7 @@ window.openTrasaDetail = function(route) {
     if (!mapa) { misto.innerHTML = ''; return; }
     misto.innerHTML = `<div class="mapa-box" style="height:280px;"></div>
       <div class="mapa-popis" style="margin-top:8px;">${popisTrasy(mapa)}</div>
-      ${mapa.km ? `<p style="font-size:12.5px; color:var(--muted); margin:8px 0 0;">Trasa po silnicích: <b>${mapa.km.toLocaleString('cs-CZ')} km</b>. <button type="button" class="btn btn-ghost btn-sm" id="btnPouzitKmZMapy">Použít jako km trasy za den</button></p>` : ''}`;
+      ${mapa.km ? `<p style="font-size:12.5px; color:var(--muted); margin:8px 0 0;">Trasa po silnicích: <b>${(+mapa.km).toLocaleString('cs-CZ')} km</b>. <button type="button" class="btn btn-ghost btn-sm" id="btnPouzitKmZMapy">Použít jako km trasy za den</button></p>` : ''}`;
     mapaVykresli(misto.querySelector('.mapa-box'), [{ id: 't', nazev: `Trasa ${route}`, barva: barvaTrasy(PNS_ROUTES.indexOf(route)), body: mapa.body, linie: mapa.linie }]);
     const b = document.getElementById('btnPouzitKmZMapy');
     if (b) b.addEventListener('click', () => { document.getElementById('trasaKmZaDen').value = Math.round(mapa.km); });
@@ -5567,7 +5567,7 @@ function renderVozidlaZiskovost() {
       spotreba = `<b>${r.skutecnaSpotreba.toFixed(1)}</b> l/100` + (norma ? ` <span style="color:${odch > 10 ? 'var(--red)' : odch > 3 ? 'var(--amber)' : 'var(--green)'}; font-size:11.5px;">(norma ${norma}, ${odch >= 0 ? '+' : ''}${odch.toFixed(0)} %)</span>` : '');
     } else if (norma) spotreba = `<span style="color:var(--dim);">norma ${norma} l/100</span>`;
     return `<tr>
-      <td><b>${r.v.spz}</b><div style="font-size:11.5px; color:var(--muted);">${r.v.znacka || r.v.typ || ''}</div></td>
+      <td><b>${escH(r.v.spz)}</b><div style="font-size:11.5px; color:var(--muted);">${escH(r.v.znacka || r.v.typ || '')}</div></td>
       <td style="text-align:right">${r.km.toLocaleString('cs-CZ')}</td>
       <td style="text-align:right">${r.pocet}${r.bezFinanci ? ` <span title="Jízdy bez vyplněných financí se do tržeb a nákladů nepočítají" style="color:var(--amber);">⚠ ${r.bezFinanci}</span>` : ''}</td>
       <td style="text-align:right">${kc(r.trzby)}</td>
@@ -5658,13 +5658,13 @@ function renderReporty() {
       <div class="card-panel">
         <h3>Najeté km podle řidiče</h3><p class="csub">Celkový součet.</p>
         <table class="data-table"><thead><tr><th>Řidič</th><th style="text-align:right">km</th></tr></thead><tbody>
-          ${Object.entries(kmPerRidic).sort((a,b)=>b[1]-a[1]).map(([r,km])=>`<tr><td>${r}</td><td style="text-align:right"><b>${km.toLocaleString('cs-CZ')}</b></td></tr>`).join('') || '<tr><td colspan="2" class="empty-state">Žádná data</td></tr>'}
+          ${Object.entries(kmPerRidic).sort((a,b)=>b[1]-a[1]).map(([r,km])=>`<tr><td>${escH(r)}</td><td style="text-align:right"><b>${km.toLocaleString('cs-CZ')}</b></td></tr>`).join('') || '<tr><td colspan="2" class="empty-state">Žádná data</td></tr>'}
         </tbody></table>
       </div>
       <div class="card-panel">
         <h3>Najeté km podle vozidla</h3><p class="csub">Včetně spotřeby PHM.</p>
         <table class="data-table"><thead><tr><th>Vozidlo</th><th style="text-align:right">km</th><th style="text-align:right">l/100km</th></tr></thead><tbody>
-          ${state.vozidla.map(v=>{const km=kmPerVozidlo[v.spz]||0;const l=litryPerVozidlo[v.spz]||0;return `<tr><td>${v.spz}</td><td style="text-align:right"><b>${km.toLocaleString('cs-CZ')}</b></td><td style="text-align:right">${km>0?(l/km*100).toFixed(1):'—'}</td></tr>`;}).join('')}
+          ${state.vozidla.map(v=>{const km=kmPerVozidlo[v.spz]||0;const l=litryPerVozidlo[v.spz]||0;return `<tr><td>${escH(v.spz)}</td><td style="text-align:right"><b>${km.toLocaleString('cs-CZ')}</b></td><td style="text-align:right">${km>0?(l/km*100).toFixed(1):'—'}</td></tr>`;}).join('')}
         </tbody></table>
       </div>
     </div>
@@ -5675,7 +5675,7 @@ function renderReporty() {
     <div class="card-panel" style="margin-top:20px;">
       <h3>Zisk podle řidiče</h3><p class="csub">Součet čistého zisku z jízd, kde jsou vyplněné finance.</p>
       <table class="data-table"><thead><tr><th>Řidič</th><th style="text-align:right">Zisk</th></tr></thead><tbody>
-        ${Object.entries(ziskPerRidic).sort((a,b)=>b[1]-a[1]).map(([r,z])=>`<tr><td>${r}</td><td style="text-align:right"><b style="color:${z>=0?'var(--green)':'var(--red)'};">${z.toLocaleString('cs-CZ')} Kč</b></td></tr>`).join('')}
+        ${Object.entries(ziskPerRidic).sort((a,b)=>b[1]-a[1]).map(([r,z])=>`<tr><td>${escH(r)}</td><td style="text-align:right"><b style="color:${z>=0?'var(--green)':'var(--red)'};">${z.toLocaleString('cs-CZ')} Kč</b></td></tr>`).join('')}
       </tbody></table>
     </div>
     ` : ''}
@@ -5696,7 +5696,7 @@ function renderFakturace() {
     <div class="card-panel">
       <h3>Dokončené zakázky</h3><p class="csub">Připravené k fakturaci.</p>
       <table class="data-table"><thead><tr><th>Klient</th><th>Trasa</th><th>Datum</th><th style="text-align:right">Cena</th></tr></thead><tbody>
-        ${dok.length===0?'<tr><td colspan="4" class="empty-state">Žádné dokončené zakázky.</td></tr>':dok.map(z=>`<tr><td><b>${z.klient}</b></td><td>${z.trasa}</td><td>${formatDate(z.datum)}</td><td style="text-align:right"><b>${(+z.cena||0).toLocaleString('cs-CZ')} Kč</b></td></tr>`).join('')}
+        ${dok.length===0?'<tr><td colspan="4" class="empty-state">Žádné dokončené zakázky.</td></tr>':dok.map(z=>`<tr><td><b>${escH(z.klient)}</b></td><td>${escH(z.trasa)}</td><td>${formatDate(z.datum)}</td><td style="text-align:right"><b>${(+z.cena||0).toLocaleString('cs-CZ')} Kč</b></td></tr>`).join('')}
       </tbody></table>
     </div>
   `;

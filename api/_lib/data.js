@@ -36,4 +36,33 @@ function projekceProDispecera(coll, data) {
 
 const jeObjekt = (x) => x && typeof x === 'object' && !Array.isArray(x);
 
-module.exports = { KOLEKCE, RIDIC_PISE, MAX_ZAZNAM, MAX_FOTKA, projekceProRidice, projekceProDispecera, jeObjekt };
+// Fotka účtenky smí být jen rastrový obrázek — SVG v sobě může nést skript, který by běžel na adrese appky
+const FOTKA_VZOR = /^data:(image\/(?:jpeg|png|webp|gif));base64,([A-Za-z0-9+/]+={0,2})$/;
+
+// Kontrola tvaru záznamu od řidiče nebo vedoucí dopravy. Tyhle záznamy se zobrazují majiteli, takže v číselném
+// poli nesmí být text (appka s ním počítá jako s číslem) a id musí být číslo (vkládá se do onclick).
+const POLE_CISLO = ['driverId', 'zapsalId', 'km', 'kmDen', 'tachOd', 'tachDo', 'tach', 'litry', 'cenaCelkem', 'dobaMin', 'linkaId', 'minut', 'castka'];
+const POLE_VZOR = { datum: /^\d{4}-\d{2}-\d{2}$/, casOd: /^\d{2}:\d{2}(:\d{2})?$/, casDo: /^\d{2}:\d{2}(:\d{2})?$/ };
+const POLE_TEXT = ['ridic', 'driverName', 'zapsalJmeno', 'vozidlo', 'misto', 'trasa', 'trasaOd', 'trasaDo', 'linka', 'vlek', 'typ', 'smer', 'stav', 'zavaznost', 'vytvoreno'];
+const POLE_DLOUHY_TEXT = ['poznamka', 'popis'];
+const prazdne = (v) => v === undefined || v === null || v === '';
+const jeText = (v, max) => typeof v === 'string' && v.length <= max;
+
+// Vrátí název vadného pole, nebo null, když je záznam v pořádku
+function vadnePole(id, data) {
+  if (!/^\d{1,16}$/.test(id) || String(data.id) !== id) return 'id';
+  for (const [k, v] of Object.entries(data)) {
+    if (k === 'id' || k === 'financni' || prazdne(v)) continue;   // finance řidiči server přepisuje sám
+    let ok;
+    if (POLE_CISLO.includes(k)) ok = (typeof v === 'number' || typeof v === 'string') && Number.isFinite(Number(v));
+    else if (POLE_VZOR[k]) ok = typeof v === 'string' && POLE_VZOR[k].test(v);
+    else if (POLE_TEXT.includes(k)) ok = jeText(v, 500);
+    else if (POLE_DLOUHY_TEXT.includes(k)) ok = jeText(v, 5000);
+    else if (k === 'vykladky') ok = Array.isArray(v) && v.length <= 50 && v.every(x => jeText(x, 500));
+    else ok = typeof v !== 'object';
+    if (!ok) return k;
+  }
+  return null;
+}
+
+module.exports = { KOLEKCE, RIDIC_PISE, MAX_ZAZNAM, MAX_FOTKA, projekceProRidice, projekceProDispecera, jeObjekt, FOTKA_VZOR, vadnePole };

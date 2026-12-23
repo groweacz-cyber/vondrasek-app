@@ -3,7 +3,7 @@
 const { db } = require('./_lib/db');
 const { vyzadujRelaci } = require('./_lib/auth');
 const { zapisHistorii } = require('./_lib/historie');
-const { KOLEKCE, RIDIC_PISE, MAX_ZAZNAM, MAX_FOTKA, projekceProRidice, projekceProDispecera, jeObjekt } = require('./_lib/data');
+const { KOLEKCE, RIDIC_PISE, MAX_ZAZNAM, MAX_FOTKA, projekceProRidice, projekceProDispecera, jeObjekt, FOTKA_VZOR, vadnePole } = require('./_lib/data');
 
 const STRANKA = 3000;
 const ODDELOVAC = '\u0000';
@@ -204,6 +204,10 @@ async function ulozZmeny(req, res, q, rel) {
         Object.keys(jeObjekt(data.dny) ? data.dny : {}).forEach(k => { if (/^\d{4}-\d{2}-\d{2}$/.test(k) && k.startsWith(o.id + '-') && data.dny[k]) dny[k] = true; });
         data = { dny };
       } else if (!jeMajitel && !jeDispecer && String(data.driverId) !== String(rel.driverId)) { chyba('Záznam musí patřit přihlášenému řidiči.'); continue; }
+      if (!jeMajitel && o.coll !== 'eonDny') {
+        const vadne = vadnePole(o.id, data);
+        if (vadne) { chyba(`Neplatná hodnota v poli „${vadne.slice(0, 30)}“.`); continue; }
+      }
       if (o.coll === 'ridici') delete data.pin;                       // PINy se na serveru drží jen jako otisk
       if (o.coll === 'incidenty' && !jeMajitel) data.zapsalId = rel.driverId;   // autora nelze podvrhnout
       if (o.coll === 'jizdy' && !jeMajitel) data.financni = staryData ? (staryData.financni || null) : null; // finance řidič nemění
@@ -211,8 +215,9 @@ async function ulozZmeny(req, res, q, rel) {
 
       if (o.coll === 'tankovani') {
         delete data.uctenka;
-        if (typeof o.receipt === 'string' && o.receipt.startsWith('data:image/')) {
+        if (typeof o.receipt === 'string' && o.receipt.startsWith('data:')) {
           if (o.receipt.length > MAX_FOTKA) { chyba('Fotka účtenky je příliš velká.'); continue; }
+          if (!FOTKA_VZOR.test(o.receipt)) { chyba('Účtenka musí být fotka (JPEG, PNG nebo WebP).'); continue; }
           const r = await q(`INSERT INTO vnd_receipts (tank_id, data, ver) VALUES ($1, $2, nextval('vnd_rev'))
                              ON CONFLICT (tank_id) DO UPDATE SET data = EXCLUDED.data, ver = nextval('vnd_rev') RETURNING ver`, [o.id, o.receipt]);
           data.uctenka = `/api/receipt?id=${encodeURIComponent(o.id)}&v=${r[0].ver}`;

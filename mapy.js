@@ -132,7 +132,7 @@ function mapaPanelInit(el) {
           <label class="mapa-radek">
             <input type="checkbox" data-vrstva="${mapaEsc(v.id)}" ${skryte.has(v.id) ? '' : 'checked'}>
             <span class="mapa-tecka" style="background:${v.barva}"></span>
-            <span><b>${mapaEsc(v.nazev)}</b>${v.km ? ` <span class="mapa-km">${v.km.toLocaleString('cs-CZ')} km</span>` : ''}<span class="mapa-popis">${popisTrasy(v)}</span></span>
+            <span><b>${mapaEsc(v.nazev)}</b>${v.km ? ` <span class="mapa-km">${(+v.km).toLocaleString('cs-CZ')} km</span>` : ''}<span class="mapa-popis">${popisTrasy(v)}</span></span>
           </label>`).join('')}
         ${bezMapy.length ? `<div class="mapa-popis" style="margin-top:8px;">Bez mapy: ${bezMapy.join(', ')}</div>` : ''}
       </div>
@@ -172,7 +172,7 @@ window.mapaOkno = async function(titul, ziskejVrstvy) {
     if (!r || !r.vrstvy || !r.vrstvy.length) { stav.textContent = r && r.chyba ? r.chyba : 'Trasu se nepodařilo najít na mapě.'; return; }
     stav.textContent = r.nenalezeno && r.nenalezeno.length ? 'Nenašel jsem: ' + r.nenalezeno.join(', ') : '';
     mapaVykresli(document.getElementById('mapaOknoBox'), r.vrstvy);
-    document.getElementById('mapaOknoPopis').innerHTML = r.vrstvy.map(v => `<span class="mapa-tecka" style="background:${v.barva}"></span><b>${mapaEsc(v.nazev)}</b>${v.km ? ' · ' + v.km.toLocaleString('cs-CZ') + ' km' : ''}<br>${popisTrasy(v)}`).join('<br>');
+    document.getElementById('mapaOknoPopis').innerHTML = r.vrstvy.map(v => `<span class="mapa-tecka" style="background:${v.barva}"></span><b>${mapaEsc(v.nazev)}</b>${v.km ? ' · ' + (+v.km).toLocaleString('cs-CZ') + ' km' : ''}<br>${popisTrasy(v)}`).join('<br>');
   } catch (e) { stav.textContent = 'Mapu se nepodařilo načíst.'; }
 };
 

@@ -112,7 +112,7 @@ function renderKalkulace() {
         ${pole('km', 'Kilometry jedním směrem')}
         <label style="display:flex; gap:8px; align-items:center; font-size:13px; margin-bottom:12px; cursor:pointer;"><input type="checkbox" data-k="zpet" ${k.zpet ? 'checked' : ''} style="width:auto;"> Započítat i cestu zpátky</label>
         <div class="form-row"><label>Auto</label><select data-k="vozidlo"><option value="">— vyber —</option>${auta.map(v => `<option value="${escH(v.spz)}" ${v.spz === k.vozidlo ? 'selected' : ''}>${escH(v.spz)} — ${escH(v.znacka)}</option>`).join('')}</select></div>
-        <div class="form-row"><label>Řidič</label><select data-k="ridic"><option value="">— průměrný náklad —</option>${state.ridici.map(r => `<option value="${r.id}" ${String(r.id) === k.ridic ? 'selected' : ''}>${escH(r.jmeno)}</option>`).join('')}</select></div>
+        <div class="form-row"><label>Řidič</label><select data-k="ridic"><option value="">— průměrný náklad —</option>${state.ridici.map(r => `<option value="${+r.id}" ${String(r.id) === k.ridic ? 'selected' : ''}>${escH(r.jmeno)}</option>`).join('')}</select></div>
         <div class="form-cols-2">${pole('dny', 'Počet dní', 'number', 'min="0" step="0.5" placeholder="podle km"')}${pole('dalsi', 'Ostatní náklady (Kč)')}</div>
         <div class="form-cols-2">${pole('marze', 'Marže (% z ceny)', 'number', 'min="0" max="90" step="1"')}${pole('nabidka', 'Vlastní cena bez DPH (Kč)', 'number', 'min="0" step="100" placeholder="nepovinné"')}</div>
         <details style="margin-top:6px;">

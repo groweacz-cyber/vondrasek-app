@@ -1,6 +1,7 @@
 // GET /api/receipt?id=<id tankování>  — fotka účtenky (majitel všechny, řidič jen svoje)
 const { db } = require('./_lib/db');
 const { vyzadujRelaci } = require('./_lib/auth');
+const { FOTKA_VZOR } = require('./_lib/data');
 
 module.exports = async (req, res) => {
   try {
@@ -15,9 +16,10 @@ module.exports = async (req, res) => {
     }
     const rows = await q('SELECT data FROM vnd_receipts WHERE tank_id = $1', [id]);
     if (!rows.length) return res.status(404).json({ error: 'Účtenka neexistuje.' });
-    const m = /^data:(image\/[a-z+.-]+);base64,(.+)$/s.exec(rows[0].data);
+    const m = FOTKA_VZOR.exec(rows[0].data);
     if (!m) return res.status(500).json({ error: 'Poškozená účtenka.' });
     res.setHeader('Content-Type', m[1]);
+    res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Cache-Control', 'private, max-age=31536000, immutable'); // adresa nese verzi (?v=), takže je bezpečné cachovat
     return res.status(200).send(Buffer.from(m[2], 'base64'));
   } catch (e) {
