@@ -17,7 +17,7 @@ Menu 🌴 Dovolená a nemoc (jen majitel): „+ Zapsat volno" – řidič, druh 
 Karta „📝 Kdo ještě nezapsal km" (jen majitel): za posledních 7 jízdních dnů PNS bez dneška, komu chybí hlášení km a které dny, s ukazatelem kolik je zapsáno; „📱 Připomenout" otevře WhatsApp s předvyplněnou zprávou na telefon řidiče (odesílá majitel sám), bez telefonu jde text zkopírovat.
 
 Nad uzávěrkou je karta „📊 Grafy“ za stejný měsíc: koláč příjmů podle zdroje a sloupce příjmu po řidičích (u běžícího měsíce koláč = plán, sloupce = do dneška).
-Karta grafů má i graf „Zisk po trasách“ (PNS i velká doprava): sloupec = příjem do dneška rozdělený na náklady a zisk. PNS trasa bez odměny řidiče ukazuje jen příjem; jízdy velké dopravy bez fakturace v grafu chybí.
+Karta grafů má i graf „Zisk po trasách“ (PNS i velká doprava): sloupec = příjem do dneška rozdělený na náklady a zisk. PNS trasa bez odměny řidiče ukazuje jen příjem; velká doprava je vlevo, trasa bez vyplněné fakturace má otazník (finance se doplní u jízdy).
 Karta „📦 Měsíční uzávěrka“ (jen majitel) na Kompletním přehledu: výchozí je aktuální měsíc (nahoře plán za celý měsíc, řidiči do dneška), pro fakturaci přepni na uplynulý; ukazuje příjmy k fakturaci (PNS, Eon, velká doprava), zisk a tabulku řidičů (PNS dny, Eon dny, jízdy, km, odměna za jízdy, měsíční mzda, počet hlášení); „🖨️ Tisk / PDF“, „📥 CSV“, výkaz Eon pro plátce a export objížděk. Upozorní na trasy bez nastavené odměny a jízdy bez financí. Je to podklad, ne mzdový výpočet.
 
 == EVIDENCE JÍZD ==

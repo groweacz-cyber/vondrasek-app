@@ -936,6 +936,7 @@ function renderPrehledProvozu() {
 // Nejnovější záznam se ukazuje majiteli nahoře na hlavní stránce; volitelné `sekce` k němu přidá tlačítko „Vyzkoušet".
 // ==========================================================
 const UPDATES = [
+  { id: 54, datum: '2026-12-23', text: '📊 V zisku po trasách jsou vlevo vidět všechny jízdy velké dopravy. Otazník = u jízdy chybí fakturace.' },
   { id: 53, datum: '2026-12-23', text: '📊 Grafy jsou v jedné řadě a v zisku po trasách je nově i velká doprava.' },
   { id: 52, datum: '2026-12-23', text: '📊 Nový graf „Které trasy PNS vydělávají“: u každé trasy příjem, náklady a zisk, od nejlepší po nejslabší.' },
   { id: 51, datum: '2026-12-23', text: '📊 Nad měsíční uzávěrkou jsou grafy: z čeho jsou příjmy (koláč) a kolik vyšlo na kterého řidiče (sloupce).' },
@@ -4640,29 +4641,33 @@ function grafTrasData(mesic) {
     return { popisek: route, nazev: `Trasa ${route}${a.cfg.stalyRidic ? ' – ' + a.cfg.stalyRidic : ''}`, prijem: a.prijem, zisk: a.cfg.odmenaRidiceZaDen ? a.zisk : null };
   }).filter(x => x.prijem > 0).sort((a, b) => (a.zisk === null) - (b.zisk === null) || (b.zisk ?? b.prijem) - (a.zisk ?? a.prijem));
 }
-// Velká doprava: jízdy s vyplněnou fakturací, sečtené podle linky nebo trasy odkud → kam. Jízdy bez fakturace se jen spočítají.
+// Velká doprava: jízdy sečtené podle linky nebo trasy odkud → kam. Trasa bez vyplněné fakturace se v grafu
+// ukáže taky (s otazníkem), ať je vidět, že tam je a co doplnit.
 function grafVelkaData(mesic) {
   const dnes = toISO(new Date()), trasy = new Map();
   let bezFinanci = 0;
   state.jizdy.filter(j => String(j.datum || '').startsWith(mesic) && j.datum <= dnes).forEach(j => {
-    if (!j.financni) { bezFinanci++; return; }
     const nazev = j.linka || `${j.trasaOd || '?'} → ${j.trasaDo || '?'}`;
-    const t = trasy.get(nazev) || { popisek: nazev, nazev, prijem: 0, zisk: 0, jizd: 0 };
-    const prijem = +j.financni.fakturovano || 0;
-    t.prijem += prijem; t.zisk += prijem - nakladyJizdy(j.financni); t.jizd++;
+    const t = trasy.get(nazev) || { popisek: nazev, nazev, prijem: 0, zisk: null, jizd: 0, km: 0, chybi: 0 };
+    t.jizd++; t.km += +j.km || 0;
+    if (j.financni) {
+      const prijem = +j.financni.fakturovano || 0;
+      t.prijem += prijem; t.zisk = (t.zisk || 0) + prijem - nakladyJizdy(j.financni);
+    } else { t.chybi++; bezFinanci++; }
     trasy.set(nazev, t);
   });
-  let radky = [...trasy.values()].sort((a, b) => b.zisk - a.zisk);
-  if (radky.length > 10) {   // hodně různých tras: 8 nejlepších, zbytek dohromady a nejhorší zvlášť
-    const zbytek = radky.slice(8, -1);
-    const ostatni = zbytek.reduce((o, x) => ({ ...o, prijem: o.prijem + x.prijem, zisk: o.zisk + x.zisk }), { popisek: `ostatní (${zbytek.length})`, nazev: `Ostatní trasy (${zbytek.length})`, prijem: 0, zisk: 0 });
-    radky = [...radky.slice(0, 8), ostatni, radky[radky.length - 1]];
+  // nejdřív trasy se známým ziskem od nejlepší, pak ty bez fakturace
+  let radky = [...trasy.values()].sort((a, b) => (a.zisk === null) - (b.zisk === null) || (b.zisk ?? b.km) - (a.zisk ?? a.km));
+  if (radky.length > 10) {   // hodně různých tras: prvních 9, zbytek dohromady
+    const zbytek = radky.slice(9), znam = zbytek.filter(x => x.zisk !== null);
+    radky = [...radky.slice(0, 9), zbytek.reduce((o, x) => ({ ...o, prijem: o.prijem + x.prijem, jizd: o.jizd + x.jizd, km: o.km + x.km, chybi: o.chybi + x.chybi }),
+      { popisek: `ostatní (${zbytek.length})`, nazev: `Ostatní trasy (${zbytek.length})`, prijem: 0, zisk: znam.length ? znam.reduce((s, x) => s + x.zisk, 0) : null, jizd: 0, km: 0, chybi: 0 })];
   }
   return { radky, bezFinanci };
 }
 function svgTrasy(skupiny) {   // skupiny = [{ nazev, radky }] vedle sebe na společné ose
   const radky = skupiny.flatMap(s => s.radky), n = radky.length, mezi = skupiny.length > 1 ? 16 : 0;
-  const lev = 30, pra = 4, hor = 28, dol = 62, h = 218, zaklad = h - dol, w = Math.max(560, lev + pra + mezi + n * 24);
+  const lev = 44, pra = 4, hor = 28, dol = 62, h = 218, zaklad = h - dol, w = Math.max(560, lev + pra + mezi + n * 24);
   const naklad = (x) => x.zisk === null ? 0 : x.prijem - x.zisk;
   const nejvic = Math.max(...radky.map(x => Math.max(x.prijem, naklad(x)))) / 1000 || 1;
   const mocnina = Math.pow(10, Math.floor(Math.log10(nejvic / 3))), krokOsy = [1, 2, 2.5, 5, 10].map(k => k * mocnina).find(k => k * 3 >= nejvic) || 10 * mocnina;
@@ -4686,7 +4691,15 @@ function svgTrasy(skupiny) {   // skupiny = [{ nazev, radky }] vedle sebe na spo
         : ztrata ? cast(0, x.prijem, 'var(--outline)') + cast(x.prijem, n2, 'var(--red)')
         : cast(0, n2, 'var(--outline)') + cast(n2, x.prijem, 'var(--green)');
       const popis = `${x.nazev}: příjem ${kc(x.prijem)}` + (x.zisk === null ? ', náklady nevyplněné' : `, náklady ${kc(n2)}, ${ztrata ? 'ztráta' : 'zisk'} ${kc(Math.abs(x.zisk))}`);
+      const bezCastky = x.zisk === null && !x.prijem;
       const popisek = x.popisek.length > 13 ? x.popisek.slice(0, 12) + '…' : x.popisek;
+      if (bezCastky) {
+        obsah += `<g><title>${escH(`${x.nazev}: ${x.jizd}× jízda, ${Math.round(x.km).toLocaleString('cs-CZ')} km — fakturace není vyplněná`)}</title>
+          <rect x="${vlevo}" y="${zaklad - 34}" width="${sirka}" height="34" rx="3" style="fill:transparent; stroke:var(--amber);" stroke-width="1.4" stroke-dasharray="4 3"/>
+          <text x="${stred}" y="${zaklad - 12}" text-anchor="middle" font-size="13" font-weight="700" style="fill:var(--amber);">?</text>
+          <text transform="translate(${stred + 3} ${zaklad + 11}) rotate(-45)" text-anchor="end" font-size="9.5" style="fill:var(--muted);">${escH(popisek)}</text></g>`;
+        return;
+      }
       obsah += `<g><title>${escH(popis)}</title>${telo}
         <text x="${stred}" y="${y(Math.max(x.prijem, n2)) - 4}" text-anchor="middle" font-size="9.5" font-weight="700" style="fill:${ztrata ? 'var(--red)' : 'var(--white)'};">${cislo((x.zisk ?? x.prijem) / 1000)}</text>
         <text transform="translate(${stred + 3} ${zaklad + 11}) rotate(-45)" text-anchor="end" font-size="9.5" style="fill:var(--muted);">${escH(popisek)}</text></g>`;
@@ -4697,16 +4710,17 @@ function svgTrasy(skupiny) {   // skupiny = [{ nazev, radky }] vedle sebe na spo
 }
 function renderGrafTras(u) {
   const pns = grafTrasData(u.mesic), velka = grafVelkaData(u.mesic), bezi = u.mesic === aktualniMesic();
-  const vse = pns.concat(velka.radky);
-  const skupiny = [{ nazev: 'PNS', radky: pns }, { nazev: 'Velká doprava', radky: velka.radky }].filter(s => s.radky.length);
+  const vse = velka.radky.concat(pns);
+  const skupiny = [{ nazev: 'Velká doprava', radky: velka.radky }, { nazev: 'PNS', radky: pns }].filter(s => s.radky.length);
   const klic = (barva, text) => `<span><span class="graf-tecka" style="background:${barva};"></span>${text}</span>`;
   return `
     <div class="graf-trasy">
       <h4>Zisk po trasách</h4>
       <p class="graf-popis">Sloupec = příjem z trasy${bezi ? ' do dneška' : ''}, <b>v tisících Kč</b>, číslo nahoře = zisk.</p>
-      ${vse.length ? `<div class="graf-klic">${vse.some(x => x.zisk !== null) ? klic('var(--green)', 'zisk') + klic('var(--outline)', 'náklady') : ''}${vse.some(x => x.zisk < 0) ? klic('var(--red)', 'ztráta') : ''}${vse.some(x => x.zisk === null) ? klic('var(--graf1)', 'jen příjem (chybí odměna řidiče)') : ''}</div>
+      ${vse.length ? `<div class="graf-klic">${vse.some(x => x.zisk !== null) ? klic('var(--green)', 'zisk') + klic('var(--outline)', 'náklady') : ''}${vse.some(x => x.zisk < 0) ? klic('var(--red)', 'ztráta') : ''}${pns.some(x => x.zisk === null) ? klic('var(--graf1)', 'jen příjem (chybí odměna řidiče)') : ''}${velka.radky.some(x => x.zisk === null && !x.prijem) ? klic('var(--amber)', '? chybí fakturace') : ''}</div>
       <div class="graf-posun">${svgTrasy(skupiny)}</div>` : '<p class="csub">Za tento měsíc zatím žádná trasa nic nevydělala.</p>'}
-      ${velka.bezFinanci ? `<p class="graf-popis" style="color:var(--amber);">⚠ Jízd velké dopravy bez vyplněné fakturace: ${velka.bezFinanci}. V grafu chybí.</p>` : ''}
+      ${velka.bezFinanci ? `<p class="graf-popis" style="color:var(--amber);">⚠ Jízd velké dopravy bez fakturace: ${velka.bezFinanci}. Zisk se ukáže, až u nich ve Velké dopravě doplníš finance.</p>` : ''}
+      ${velka.radky.length ? '' : '<p class="graf-popis">V tomto měsíci není zapsaná žádná jízda velké dopravy.</p>'}
     </div>`;
 }
 function renderUzaverkaGrafy(u) {
