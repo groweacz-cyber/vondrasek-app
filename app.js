@@ -936,6 +936,7 @@ function renderPrehledProvozu() {
 // Nejnovější záznam se ukazuje majiteli nahoře na hlavní stránce; volitelné `sekce` k němu přidá tlačítko „Vyzkoušet".
 // ==========================================================
 const UPDATES = [
+  { id: 53, datum: '2026-12-23', text: '📊 Grafy jsou v jedné řadě a v zisku po trasách je nově i velká doprava.' },
   { id: 52, datum: '2026-12-23', text: '📊 Nový graf „Které trasy PNS vydělávají“: u každé trasy příjem, náklady a zisk, od nejlepší po nejslabší.' },
   { id: 51, datum: '2026-12-23', text: '📊 Nad měsíční uzávěrkou jsou grafy: z čeho jsou příjmy (koláč) a kolik vyšlo na kterého řidiče (sloupce).' },
   { id: 50, datum: '2026-12-23', text: '📅 V nabídkách měsíců je předvybraný aktuální měsíc. Starší najdeš v nabídce (u seznamů i „Všechny měsíce“).' },
@@ -4611,7 +4612,7 @@ function svgKolac(dily) {   // dily = [{ nazev, barva, hodnota }]
   return `<svg viewBox="0 0 200 200" role="img" aria-label="Koláčový graf příjmů podle zdroje">${vysece}${stitky}</svg>`;
 }
 function svgPrijemRidicu(radky) {   // radky = [{ jmeno, prijem }]
-  const w = 360, h = 150, lev = 30, pra = 4, hor = 16, dol = 46, n = radky.length, zaklad = h - dol;
+  const w = 280, h = 218, lev = 30, pra = 4, hor = 28, dol = 62, n = radky.length, zaklad = h - dol;
   const nejvic = Math.max(...radky.map(x => x.prijem)) / 1000;   // osa je v tisících Kč
   const mocnina = Math.pow(10, Math.floor(Math.log10(nejvic / 3 || 1))), krokOsy = [1, 2, 2.5, 5, 10].map(k => k * mocnina).find(k => k * 3 >= nejvic) || 10 * mocnina;
   const horni = Math.ceil(nejvic / krokOsy) * krokOsy || krokOsy, y = (tis) => zaklad - tis / horni * (zaklad - hor);
@@ -4630,50 +4631,82 @@ function svgPrijemRidicu(radky) {   // radky = [{ jmeno, prijem }]
   }).join('');
   return `<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="Sloupcový graf příjmů po řidičích v tisících Kč">${osa}${sloupce}</svg>`;
 }
-// Trasy PNS: sloupec = příjem do dneška, rozdělený na náklady a zisk. Bez vyplněné odměny řidiče zisk neznáme,
-// takový sloupec je jen „příjem“. Od nejvýdělečnější trasy.
+// Zisk po trasách (PNS i velká doprava): sloupec = příjem do dneška, rozdělený na náklady a zisk.
+// U PNS bez vyplněné odměny řidiče zisk neznáme, takový sloupec je jen „příjem“.
 function grafTrasData(mesic) {
   const dnes = toISO(new Date()), dny = prehledJizdniDny(mesic).filter(iso => iso >= PROVOZ_OD && iso <= dnes);
   return PNS_ROUTES.map(route => {
     const a = prehledTrasa(route, dny);
-    return { route, ridic: a.cfg.stalyRidic || '', prijem: a.prijem, zisk: a.cfg.odmenaRidiceZaDen ? a.zisk : null };
-  }).filter(x => x.prijem > 0).sort((a, b) => (a.zisk === null) - (b.zisk === null) || (b.zisk ?? b.prijem) - (a.zisk ?? a.prijem));   // trasy bez známého zisku až na konec
+    return { popisek: route, nazev: `Trasa ${route}${a.cfg.stalyRidic ? ' – ' + a.cfg.stalyRidic : ''}`, prijem: a.prijem, zisk: a.cfg.odmenaRidiceZaDen ? a.zisk : null };
+  }).filter(x => x.prijem > 0).sort((a, b) => (a.zisk === null) - (b.zisk === null) || (b.zisk ?? b.prijem) - (a.zisk ?? a.prijem));
 }
-function svgTrasy(radky) {
-  const w = 1000, h = 180, lev = 34, pra = 4, hor = 16, dol = 22, zaklad = h - dol, n = radky.length;
-  const nejvic = Math.max(...radky.map(x => Math.max(x.prijem, x.prijem - (x.zisk || 0)))) / 1000;
-  const mocnina = Math.pow(10, Math.floor(Math.log10(nejvic / 3 || 1))), krokOsy = [1, 2, 2.5, 5, 10].map(k => k * mocnina).find(k => k * 3 >= nejvic) || 10 * mocnina;
-  const horni = Math.ceil(nejvic / krokOsy) * krokOsy || krokOsy, y = (kc) => zaklad - kc / 1000 / horni * (zaklad - hor);
-  const cislo = (tis) => tis.toLocaleString('cs-CZ', { maximumFractionDigits: Math.abs(tis) < 100 ? 1 : 0 });
-  let osa = '';
-  for (let v = 0; v <= horni + krokOsy / 2; v += krokOsy) {
-    osa += `<line x1="${lev}" x2="${w - pra}" y1="${y(v * 1000)}" y2="${y(v * 1000)}" style="stroke:var(--border-c);" stroke-width="${v ? 0.6 : 1.4}"/><text x="${lev - 4}" y="${y(v * 1000) + 3}" text-anchor="end" font-size="10" style="fill:var(--muted);">${cislo(v)}</text>`;
+// Velká doprava: jízdy s vyplněnou fakturací, sečtené podle linky nebo trasy odkud → kam. Jízdy bez fakturace se jen spočítají.
+function grafVelkaData(mesic) {
+  const dnes = toISO(new Date()), trasy = new Map();
+  let bezFinanci = 0;
+  state.jizdy.filter(j => String(j.datum || '').startsWith(mesic) && j.datum <= dnes).forEach(j => {
+    if (!j.financni) { bezFinanci++; return; }
+    const nazev = j.linka || `${j.trasaOd || '?'} → ${j.trasaDo || '?'}`;
+    const t = trasy.get(nazev) || { popisek: nazev, nazev, prijem: 0, zisk: 0, jizd: 0 };
+    const prijem = +j.financni.fakturovano || 0;
+    t.prijem += prijem; t.zisk += prijem - nakladyJizdy(j.financni); t.jizd++;
+    trasy.set(nazev, t);
+  });
+  let radky = [...trasy.values()].sort((a, b) => b.zisk - a.zisk);
+  if (radky.length > 10) {   // hodně různých tras: 8 nejlepších, zbytek dohromady a nejhorší zvlášť
+    const zbytek = radky.slice(8, -1);
+    const ostatni = zbytek.reduce((o, x) => ({ ...o, prijem: o.prijem + x.prijem, zisk: o.zisk + x.zisk }), { popisek: `ostatní (${zbytek.length})`, nazev: `Ostatní trasy (${zbytek.length})`, prijem: 0, zisk: 0 });
+    radky = [...radky.slice(0, 8), ostatni, radky[radky.length - 1]];
   }
-  const krok = (w - lev - pra) / n, sirka = Math.min(30, krok - 8), kc = (v) => kcFmt(Math.round(v));
-  const sloupce = radky.map((x, i) => {
-    const stred = lev + i * krok + krok / 2, vlevo = stred - sirka / 2;
-    const cast = (od, po, barva) => po > od ? `<rect x="${vlevo}" y="${y(po)}" width="${sirka}" height="${y(od) - y(po)}" style="fill:${barva}; stroke:var(--panel); stroke-width:1;"/>` : '';
-    const ztrata = x.zisk !== null && x.zisk < 0, naklady = x.zisk === null ? 0 : x.prijem - x.zisk;
-    const telo = x.zisk === null ? cast(0, x.prijem, 'var(--graf1)')
-      : ztrata ? cast(0, x.prijem, 'var(--outline)') + cast(x.prijem, naklady, 'var(--red)')
-      : cast(0, naklady, 'var(--outline)') + cast(naklady, x.prijem, 'var(--green)');
-    const popis = `Trasa ${x.route}${x.ridic ? ' – ' + x.ridic : ''}: příjem ${kc(x.prijem)}` + (x.zisk === null ? ', náklady nevyplněné' : `, náklady ${kc(naklady)}, ${ztrata ? 'ztráta' : 'zisk'} ${kc(Math.abs(x.zisk))}`);
-    return `<g><title>${escH(popis)}</title>${telo}
-      <text x="${stred}" y="${y(Math.max(x.prijem, naklady)) - 4}" text-anchor="middle" font-size="10" font-weight="700" style="fill:${ztrata ? 'var(--red)' : 'var(--white)'};">${cislo((x.zisk ?? x.prijem) / 1000)}</text>
-      <text x="${stred}" y="${zaklad + 13}" text-anchor="middle" font-size="10" style="fill:var(--muted);">${escH(x.route)}</text></g>`;
-  }).join('');
-  return `<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="Příjem, náklady a zisk podle tras PNS v tisících Kč">${osa}${sloupce}</svg>`;
+  return { radky, bezFinanci };
+}
+function svgTrasy(skupiny) {   // skupiny = [{ nazev, radky }] vedle sebe na společné ose
+  const radky = skupiny.flatMap(s => s.radky), n = radky.length, mezi = skupiny.length > 1 ? 16 : 0;
+  const lev = 30, pra = 4, hor = 28, dol = 62, h = 218, zaklad = h - dol, w = Math.max(560, lev + pra + mezi + n * 24);
+  const naklad = (x) => x.zisk === null ? 0 : x.prijem - x.zisk;
+  const nejvic = Math.max(...radky.map(x => Math.max(x.prijem, naklad(x)))) / 1000 || 1;
+  const mocnina = Math.pow(10, Math.floor(Math.log10(nejvic / 3))), krokOsy = [1, 2, 2.5, 5, 10].map(k => k * mocnina).find(k => k * 3 >= nejvic) || 10 * mocnina;
+  const horni = Math.ceil(nejvic / krokOsy) * krokOsy, y = (kc) => zaklad - kc / 1000 / horni * (zaklad - hor);
+  const cislo = (tis) => tis.toLocaleString('cs-CZ', { maximumFractionDigits: Math.abs(tis) < 10 ? 1 : 0 });
+  const kc = (v) => kcFmt(Math.round(v));
+  let obsah = '';
+  for (let v = 0; v <= horni + krokOsy / 2; v += krokOsy) {
+    obsah += `<line x1="${lev}" x2="${w - pra}" y1="${y(v * 1000)}" y2="${y(v * 1000)}" style="stroke:var(--border-c);" stroke-width="${v ? 0.6 : 1.4}"/><text x="${lev - 4}" y="${y(v * 1000) + 3}" text-anchor="end" font-size="10" style="fill:var(--muted);">${cislo(v)}</text>`;
+  }
+  const krok = (w - lev - pra - mezi) / n, sirka = Math.max(6, Math.min(24, krok - 6));
+  let x0 = lev;
+  skupiny.forEach((s, si) => {
+    if (si) { obsah += `<line x1="${x0 + mezi / 2}" x2="${x0 + mezi / 2}" y1="6" y2="${zaklad}" style="stroke:var(--outline);" stroke-dasharray="4 3"/>`; x0 += mezi; }
+    obsah += `<text x="${x0 + 4}" y="12" font-size="10.5" font-weight="700" style="fill:var(--muted);">${s.nazev}</text>`;
+    s.radky.forEach((x, i) => {
+      const stred = x0 + i * krok + krok / 2, vlevo = stred - sirka / 2;
+      const cast = (od, po, barva) => po > od ? `<rect x="${vlevo}" y="${y(po)}" width="${sirka}" height="${y(od) - y(po)}" style="fill:${barva}; stroke:var(--panel); stroke-width:1;"/>` : '';
+      const ztrata = x.zisk !== null && x.zisk < 0, n2 = naklad(x);
+      const telo = x.zisk === null ? cast(0, x.prijem, 'var(--graf1)')
+        : ztrata ? cast(0, x.prijem, 'var(--outline)') + cast(x.prijem, n2, 'var(--red)')
+        : cast(0, n2, 'var(--outline)') + cast(n2, x.prijem, 'var(--green)');
+      const popis = `${x.nazev}: příjem ${kc(x.prijem)}` + (x.zisk === null ? ', náklady nevyplněné' : `, náklady ${kc(n2)}, ${ztrata ? 'ztráta' : 'zisk'} ${kc(Math.abs(x.zisk))}`);
+      const popisek = x.popisek.length > 13 ? x.popisek.slice(0, 12) + '…' : x.popisek;
+      obsah += `<g><title>${escH(popis)}</title>${telo}
+        <text x="${stred}" y="${y(Math.max(x.prijem, n2)) - 4}" text-anchor="middle" font-size="9.5" font-weight="700" style="fill:${ztrata ? 'var(--red)' : 'var(--white)'};">${cislo((x.zisk ?? x.prijem) / 1000)}</text>
+        <text transform="translate(${stred + 3} ${zaklad + 11}) rotate(-45)" text-anchor="end" font-size="9.5" style="fill:var(--muted);">${escH(popisek)}</text></g>`;
+    });
+    x0 += s.radky.length * krok;
+  });
+  return `<svg viewBox="0 0 ${w} ${h}" style="min-width:${Math.round(w * 0.85)}px;" role="img" aria-label="Příjem, náklady a zisk podle tras PNS a velké dopravy v tisících Kč">${obsah}</svg>`;
 }
 function renderGrafTras(u) {
-  const radky = grafTrasData(u.mesic), bezi = u.mesic === aktualniMesic();
-  const sNaklady = radky.some(x => x.zisk !== null), bezNakladu = radky.some(x => x.zisk === null), ztraty = radky.some(x => x.zisk < 0);
+  const pns = grafTrasData(u.mesic), velka = grafVelkaData(u.mesic), bezi = u.mesic === aktualniMesic();
+  const vse = pns.concat(velka.radky);
+  const skupiny = [{ nazev: 'PNS', radky: pns }, { nazev: 'Velká doprava', radky: velka.radky }].filter(s => s.radky.length);
   const klic = (barva, text) => `<span><span class="graf-tecka" style="background:${barva};"></span>${text}</span>`;
   return `
     <div class="graf-trasy">
-      <h4>Které trasy PNS vydělávají</h4>
-      <p class="graf-popis">Celý sloupec = příjem z trasy${bezi ? ' do dneška' : ''}, <b>v tisících Kč</b>. Číslo nad sloupcem = ${sNaklady ? 'zisk' : 'příjem'}${sNaklady && bezNakladu ? ' (u modrých příjem)' : ''}. Seřazeno od nejlepší.</p>
-      ${radky.length ? `<div class="graf-klic">${sNaklady ? klic('var(--green)', 'zisk') + klic('var(--outline)', 'náklady') : ''}${ztraty ? klic('var(--red)', 'ztráta') : ''}${bezNakladu ? klic('var(--graf1)', 'příjem (chybí odměna řidiče, zisk nejde spočítat)') : ''}</div>
-      <div class="graf-posun">${svgTrasy(radky)}</div>` : '<p class="csub">Za tento měsíc zatím žádná trasa nic nevydělala.</p>'}
+      <h4>Zisk po trasách</h4>
+      <p class="graf-popis">Sloupec = příjem z trasy${bezi ? ' do dneška' : ''}, <b>v tisících Kč</b>, číslo nahoře = zisk.</p>
+      ${vse.length ? `<div class="graf-klic">${vse.some(x => x.zisk !== null) ? klic('var(--green)', 'zisk') + klic('var(--outline)', 'náklady') : ''}${vse.some(x => x.zisk < 0) ? klic('var(--red)', 'ztráta') : ''}${vse.some(x => x.zisk === null) ? klic('var(--graf1)', 'jen příjem (chybí odměna řidiče)') : ''}</div>
+      <div class="graf-posun">${svgTrasy(skupiny)}</div>` : '<p class="csub">Za tento měsíc zatím žádná trasa nic nevydělala.</p>'}
+      ${velka.bezFinanci ? `<p class="graf-popis" style="color:var(--amber);">⚠ Jízd velké dopravy bez vyplněné fakturace: ${velka.bezFinanci}. V grafu chybí.</p>` : ''}
     </div>`;
 }
 function renderUzaverkaGrafy(u) {
@@ -4700,8 +4733,8 @@ function renderUzaverkaGrafy(u) {
           <p class="graf-popis">Sloupec = kolik se fakturuje za řidiče, <b>v tisících Kč</b>${bezi ? ', do dneška' : ''}.</p>
           ${ridici.length ? svgPrijemRidicu(ridici) : nic('Zatím tu není nic zapsáno.')}
         </div>
+        ${renderGrafTras(u)}
       </div>
-      ${renderGrafTras(u)}
     </div>`;
 }
 

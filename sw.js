@@ -10,7 +10,7 @@
 // stará cache. Bez zvýšení verze se starý obsah v cache jen tiše přepíše při příští
 // úspěšné síťové odpovědi — pro běžné textové/JS změny to stačí, ale po větším
 // zásahu (např. změna seznamu ASSETS) verzi zvyš, ať se install/activate jistě spustí.
-const CACHE_NAME = 'vondrasek-v17';
+const CACHE_NAME = 'vondrasek-v18';
 const ASSETS = ['/', '/index.html', '/styles.css', '/styles-tmavy.css', '/motiv.js', '/app.js', '/sync.js', '/mapy.js', '/kalkulace.js', '/historie.js', '/manifest.json', '/icon-192.png', '/icon-512.png'];
 
 self.addEventListener('install', (e) => {

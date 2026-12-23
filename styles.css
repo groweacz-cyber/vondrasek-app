@@ -744,20 +744,25 @@ button.badge:active { background: var(--card-hover); }
 :root { --graf1: #257de0; --graf2: #f47230; --graf3: #00b894; --graf4: #f2a600; }
 .grafy-karta { margin-bottom: 20px; padding-top: 14px; padding-bottom: 14px; }
 .grafy-karta h3 { margin-bottom: 10px; }
-.grafy { display: grid; grid-template-columns: minmax(0, 9fr) minmax(0, 11fr); gap: 20px; }
+/* tři grafy v jedné řadě; na užším displeji se zisk po trasách přesune pod ně, na telefonu jsou všechny pod sebou */
+.grafy { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 16px; }
+.grafy > div { min-width: 0; }
+.grafy .graf-trasy { grid-column: 1 / -1; }
+@media (min-width: 1200px) {
+  .grafy { grid-template-columns: minmax(170px, 2fr) minmax(200px, 2.6fr) minmax(0, 6fr); }
+  .grafy .graf-trasy { grid-column: auto; border-left: 1px solid var(--border-c); padding-left: 16px; }
+}
 .grafy h4 { font-size: 13px; margin-bottom: 2px; }
-.graf-popis { font-size: 11.5px; color: var(--muted); line-height: 1.35; margin-bottom: 8px; }
-.grafy svg, .graf-trasy svg { display: block; width: 100%; height: auto; }
-.grafy > div > svg { max-width: 400px; }
-.graf-trasy { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--border-c); }
-.graf-trasy h4 { font-size: 13px; margin-bottom: 2px; }
-.graf-klic { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 11.5px; margin-bottom: 6px; }
-.graf-posun { overflow-x: auto; }
-.graf-posun svg { min-width: 720px; }
-.graf-kolac { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
-.graf-kolac svg { flex: 0 0 120px; width: 120px; }
-.graf-legenda { flex: 1 1 150px; display: flex; flex-direction: column; gap: 5px; font-size: 11.5px; line-height: 1.35; }
+.graf-popis { font-size: 11.5px; color: var(--muted); line-height: 1.35; margin-bottom: 8px; min-height: 31px; }
+.grafy svg { display: block; width: 100%; height: auto; }
+.grafy > div:nth-child(2) > svg { max-width: 360px; }
+.graf-kolac { display: flex; flex-direction: column; gap: 10px; }
+.graf-kolac svg { width: 130px; align-self: center; }
+.graf-legenda { display: flex; flex-direction: column; gap: 5px; font-size: 11.5px; line-height: 1.35; }
 .graf-castka { padding-left: 16px; }
 .graf-tecka { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; }
+.graf-klic { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 11.5px; margin-bottom: 6px; }
+.graf-posun { overflow-x: auto; }
+.graf-posun svg { max-width: 1100px; }
 @media (max-width: 700px) { .grafy { grid-template-columns: minmax(0, 1fr); } }
-@media print { .graf-posun svg { min-width: 0; } .grafy svg, .graf-trasy svg, .graf-tecka { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
+@media print { .graf-posun svg { min-width: 0 !important; } .grafy svg, .graf-trasy svg, .graf-tecka { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
