@@ -4595,48 +4595,62 @@ function uzaverkaTabulka(u) {
 // Barva patří zdroji příjmu, ne pořadí — když některý v měsíci chybí, ostatní barvu nemění.
 function svgKolac(dily) {   // dily = [{ nazev, barva, hodnota }]
   const celkem = dily.reduce((s, d) => s + d.hodnota, 0), r = 90, c = 100;
-  const bod = (podil) => `${(c + r * Math.sin(2 * Math.PI * podil)).toFixed(2)} ${(c - r * Math.cos(2 * Math.PI * podil)).toFixed(2)}`;
-  let od = 0;
+  const bod = (podil, pol = r) => [c + pol * Math.sin(2 * Math.PI * podil), c - pol * Math.cos(2 * Math.PI * podil)].map(v => v.toFixed(2));
+  let od = 0, stitky = '';
   const vysece = dily.filter(d => d.hodnota > 0).map(d => {
     const podil = d.hodnota / celkem, zac = od; od += podil;
     const popis = `<title>${escH(d.nazev)}: ${kcFmt(Math.round(d.hodnota))} (${Math.round(podil * 100)} %)</title>`;
+    if (podil >= 0.07) {   // procenta přímo ve výseči, na drobné výseče se nevejdou (jsou v popiskách vedle)
+      const [x, y] = podil > 0.999 ? [c, c] : bod(zac + podil / 2, r * 0.62);
+      stitky += `<g style="pointer-events:none;"><rect x="${x - 28}" y="${y - 14}" width="56" height="28" rx="14" style="fill:var(--panel);"/><text x="${x}" y="${+y + 6.5}" text-anchor="middle" font-size="18" font-weight="700" style="fill:var(--white);">${Math.round(podil * 100)} %</text></g>`;
+    }
     if (podil > 0.999) return `<circle cx="${c}" cy="${c}" r="${r}" style="fill:${d.barva};">${popis}</circle>`;
-    return `<path d="M${c} ${c}L${bod(zac)}A${r} ${r} 0 ${podil > 0.5 ? 1 : 0} 1 ${bod(od)}Z" style="fill:${d.barva}; stroke:var(--panel); stroke-width:2;">${popis}</path>`;
+    return `<path d="M${c} ${c}L${bod(zac).join(' ')}A${r} ${r} 0 ${podil > 0.5 ? 1 : 0} 1 ${bod(od).join(' ')}Z" style="fill:${d.barva}; stroke:var(--panel); stroke-width:2;">${popis}</path>`;
   }).join('');
-  return `<svg viewBox="0 0 200 200" role="img" aria-label="Koláčový graf příjmů podle zdroje">${vysece}</svg>`;
+  return `<svg viewBox="0 0 200 200" role="img" aria-label="Koláčový graf příjmů podle zdroje">${vysece}${stitky}</svg>`;
 }
 function svgPrijemRidicu(radky) {   // radky = [{ jmeno, prijem }]
-  const w = 360, h = 230, lev = 6, hor = 18, dol = 58, n = radky.length;
-  const max = Math.max(...radky.map(x => x.prijem)), krok = (w - lev * 2) / n, sirka = Math.min(30, krok - 4), zaklad = h - dol;
-  const kratce = (v) => v >= 1000 ? Math.round(v / 1000).toLocaleString('cs-CZ') + (n > 8 ? '' : ' tis.') : String(Math.round(v));
+  const w = 360, h = 172, lev = 30, pra = 4, hor = 16, dol = 46, n = radky.length, zaklad = h - dol;
+  const nejvic = Math.max(...radky.map(x => x.prijem)) / 1000;   // osa je v tisících Kč
+  const mocnina = Math.pow(10, Math.floor(Math.log10(nejvic / 3 || 1))), krokOsy = [1, 2, 2.5, 5, 10].map(k => k * mocnina).find(k => k * 3 >= nejvic) || 10 * mocnina;
+  const horni = Math.ceil(nejvic / krokOsy) * krokOsy || krokOsy, y = (tis) => zaklad - tis / horni * (zaklad - hor);
+  const cislo = (tis) => tis.toLocaleString('cs-CZ', { maximumFractionDigits: tis < 10 ? 1 : 0 });
+  let osa = '';
+  for (let v = 0; v <= horni + krokOsy / 2; v += krokOsy) {
+    osa += `<line x1="${lev}" x2="${w - pra}" y1="${y(v)}" y2="${y(v)}" style="stroke:var(--border-c);" stroke-width="${v ? 0.6 : 1.4}"/><text x="${lev - 4}" y="${y(v) + 3}" text-anchor="end" font-size="9" style="fill:var(--muted);">${cislo(v)}</text>`;
+  }
+  const krok = (w - lev - pra) / n, sirka = Math.min(22, krok - 4);
   const sloupce = radky.map((x, i) => {
-    const stred = lev + i * krok + krok / 2, vyska = Math.max(2, x.prijem / max * (zaklad - hor)), y = zaklad - vyska, rx = Math.min(4, sirka / 2, vyska);
+    const stred = lev + i * krok + krok / 2, vrch = Math.min(zaklad - 2, y(x.prijem / 1000)), rx = Math.min(3, sirka / 2, zaklad - vrch);
     const casti = String(x.jmeno).trim().split(/\s+/), jmeno = casti.length > 1 ? `${casti[0][0]}. ${casti.slice(1).join(' ')}` : casti[0];
-    return `<path d="M${stred - sirka / 2} ${zaklad}V${y + rx}q0 ${-rx} ${rx} ${-rx}h${sirka - 2 * rx}q${rx} 0 ${rx} ${rx}V${zaklad}Z" style="fill:var(--graf1);"><title>${escH(x.jmeno)}: ${kcFmt(Math.round(x.prijem))}</title></path>
-      <text x="${stred}" y="${y - 4}" text-anchor="middle" font-size="9.5" style="fill:var(--white);">${kratce(x.prijem)}</text>
-      <text transform="translate(${stred + 3} ${zaklad + 10}) rotate(-40)" text-anchor="end" font-size="9.5" style="fill:var(--muted);">${escH(jmeno)}</text>`;
+    return `<path d="M${stred - sirka / 2} ${zaklad}V${vrch + rx}q0 ${-rx} ${rx} ${-rx}h${sirka - 2 * rx}q${rx} 0 ${rx} ${rx}V${zaklad}Z" style="fill:var(--graf1);"><title>${escH(x.jmeno)}: ${kcFmt(Math.round(x.prijem))}</title></path>
+      <text x="${stred}" y="${vrch - 3}" text-anchor="middle" font-size="9" font-weight="700" style="fill:var(--white);">${cislo(x.prijem / 1000)}</text>
+      <text transform="translate(${stred + 3} ${zaklad + 9}) rotate(-35)" text-anchor="end" font-size="9" style="fill:var(--muted);">${escH(jmeno)}</text>`;
   }).join('');
-  return `<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="Sloupcový graf příjmů po řidičích"><line x1="${lev}" x2="${w - lev}" y1="${zaklad}" y2="${zaklad}" style="stroke:var(--border-c);"/>${sloupce}</svg>`;
+  return `<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="Sloupcový graf příjmů po řidičích v tisících Kč">${osa}${sloupce}</svg>`;
 }
 function renderUzaverkaGrafy(u) {
-  const barvy = ['var(--graf1)', 'var(--graf2)', 'var(--graf3)', 'var(--graf4)'];
-  const dily = u.fakturace.map(([nazev, hodnota], i) => ({ nazev, hodnota, barva: barvy[i] }));
+  // názvy a vysvětlení k výsečím, ve stejném pořadí jako u.fakturace
+  const zdroje = [['var(--graf1)', 'PNS', 'rozvoz tisku, malá doprava'], ['var(--graf2)', 'Eon', 'trasa 20001+'],
+    ['var(--graf3)', 'Velká CZ', 'jízdy po Česku'], ['var(--graf4)', 'Velká EU', 'jízdy do zahraničí']];
+  const dily = u.fakturace.map(([, hodnota], i) => ({ barva: zdroje[i][0], nazev: zdroje[i][1], popis: zdroje[i][2], hodnota }));
   const celkem = dily.reduce((s, d) => s + d.hodnota, 0);
   const ridici = u.ridici.filter(x => x.prijem > 0).sort((a, b) => b.prijem - a.prijem);
   const bezi = u.mesic === aktualniMesic(), plan = u.mesic >= aktualniMesic();
-  const nic = (text) => `<div class="empty-state"><div class="empty-ic">📊</div>${text}</div>`;
-  const legenda = dily.filter(d => d.hodnota > 0).map(d => `<div><span class="graf-tecka" style="background:${d.barva};"></span>${d.nazev}<br><b>${kcFmt(Math.round(d.hodnota))}</b> <span style="color:var(--muted);">· ${Math.round(d.hodnota / celkem * 100)} %</span></div>`).join('');
+  const nic = (text) => `<p class="csub" style="margin:8px 0 0;">${text}</p>`;
+  const legenda = dily.filter(d => d.hodnota > 0).map(d => `<div><span class="graf-tecka" style="background:${d.barva};"></span><b>${d.nazev}</b> <span style="color:var(--muted);">– ${d.popis}</span><div class="graf-castka">${kcFmt(Math.round(d.hodnota))} · ${Math.round(d.hodnota / celkem * 100)} %</div></div>`).join('');
   return `
-    <div class="card-panel" style="margin-bottom:20px;">
+    <div class="card-panel grafy-karta">
       <h3>📊 Grafy — ${u.nazev}</h3>
-      <p class="csub">Měsíc přepneš v uzávěrce hned pod grafy.</p>
       <div class="grafy">
         <div>
-          <h4>Z čeho jsou příjmy${plan ? ' (plán za celý měsíc)' : ''}</h4>
+          <h4>Z čeho jsou příjmy</h4>
+          <p class="graf-popis">Výseč = část provozu. ${plan ? 'Plán za celý měsíc' : 'Za celý měsíc'}, celkem <b>${kcFmt(Math.round(celkem))}</b>.</p>
           ${celkem > 0 ? `<div class="graf-kolac">${svgKolac(dily)}<div class="graf-legenda">${legenda}</div></div>` : nic('Za tento měsíc žádné příjmy.')}
         </div>
         <div>
-          <h4>Příjem po řidičích${bezi ? ' (do dneška)' : ''}</h4>
+          <h4>Příjem po řidičích</h4>
+          <p class="graf-popis">Sloupec = kolik se fakturuje za řidiče, <b>v tisících Kč</b>${bezi ? ', do dneška' : ''}.</p>
           ${ridici.length ? svgPrijemRidicu(ridici) : nic('Zatím tu není nic zapsáno.')}
         </div>
       </div>
