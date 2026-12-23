@@ -57,6 +57,7 @@ Majitel vidí a spravuje **všechna** data, řidič vidí jen svoje jízdy a tan
   vozidla, tankování a karty řidiče, cena s marží; uložení do zakázek a text nabídky.
 - **Historie změn** (tabulka `vnd_history`, `api/_lib/historie.js`, `api/historie.js`, `historie.js`): server zapíše každou
   změnu (kdo, kdy, co, předtím → potom); čte jen majitel, do prohlížeče se neukládá. PINy se nezapisují.
+- **Vzhled**: světlý `styles.css` (výchozí), tmavý `styles-tmavy.css`, přepíná `motiv.js`. Nové styly přidávej do obou.
 - **Novinky**: pole `UPDATES` v `app.js` (zvoneček u majitele); nejnovější záznam se majiteli ukazuje nahoře na hlavní stránce.
 - **Vícenáklady z objížděk k fakturaci**: v Malé dopravě je karta se souhrnem za zobrazený měsíc — po trasách km
   navíc (ne základní km trasy), cena za km a vícenáklad v Kč, s řádkem CELKEM a exportem do CSV

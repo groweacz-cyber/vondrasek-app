@@ -50,6 +50,9 @@ Dvě stránky nad Evidencí jízd: vnitro (ČR) a mimo ČR (EU), každá se zisk
 == KALKULACE CENY ==
 Menu 🧮 Kalkulace ceny (jen majitel): Odkud, Kam, případně Přes; „📍 Spočítat km z mapy" (nebo km napsat ručně), volba „i cestu zpátky", auto, řidič, počet dní, ostatní náklady a marže v % z ceny (pamatuje se na zařízení). Spočítá palivo, mýto, amortizaci, servis, řidiče a fixní náklady auta a doporučenou cenu bez DPH i s DPH zaokrouhlenou nahoru na stovky. Po zadání vlastní ceny ukáže zisk. Sazby se předvyplní z vozidla (Vozidla → Upravit), tankování a karty řidiče; v kalkulaci je jde přepsat v „Sazby", uložené údaje se tím nemění. Na chybějící sazby upozorní. „Uložit jako zakázku" ji přidá do Zakázek, „Zkopírovat nabídku" dá text pro klienta bez nákladů. Kilometry z mapy jsou pro osobní auto.
 
+== VZHLED A ROK 2027 ==
+Tlačítko pod menu vlevo dole přepíná světlý (výchozí) a tmavý vzhled; volba se pamatuje v každém zařízení zvlášť. Nabídky měsíců obsahují i celý rok 2027; svátky se počítají podle českého kalendáře (Velký pátek 26. 3. 2027, Velikonoční pondělí 29. 3. 2027).
+
 == HISTORIE ZMĚN ==
 Menu 🕘 Historie změn (jen majitel): kdo (majitel / řidič / vedoucí dopravy), kdy a co přidal, upravil nebo smazal, u úprav původní a nová hodnota. Filtr podle člověka a části appky, „Načíst starší". Zapisuje se od 23. 12. 2026, starší změny v ní nejsou. PINy se neukládají (jen že se PIN změnil). Nic sama nevrací — smazaný nebo přepsaný údaj se podle ní zapíše znovu ručně.
 

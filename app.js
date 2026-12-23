@@ -369,7 +369,7 @@ function renderDnesKostce() {
   const kolemZeme = kmCelkem / 40075;
   const chip = (ikona, text) => `<div style="flex:1 1 210px; background:var(--card); border:1px solid var(--border-c); border-radius:12px; padding:10px 14px; font-size:13px; line-height:1.45;"><div style="font-size:20px; margin-bottom:2px;">${ikona}</div>${text}</div>`;
   return `
-    <div class="card-panel" style="margin-bottom:20px; ">
+    <div class="card-panel dnes-kostka" style="margin-bottom:20px;">
       <div style="display:flex; justify-content:space-between; align-items:flex-end; gap:10px; flex-wrap:wrap; margin-bottom:12px;">
         <div><div style="font-size:22px; font-weight:800;">${pozdrav}, Jardo! ☀️</div>
           <div style="font-size:13px; color:var(--muted);">${dny[dnes.getDay()]} ${dnes.getDate()}. ${dnes.getMonth() + 1}. ${dnes.getFullYear()} · ${jede ? `dnes se jede, ${tras} z ${PNS_ROUTES.length} tras PNS` : `dnes se PNS nejede (${dnyNejedeDuvod(iso)})`}</div></div>
@@ -920,7 +920,7 @@ function renderPrehledProvozu() {
           <p class="csub" style="margin-bottom:0;">Řidiči, trasy a vozidla za zvolený měsíc — čísla se průběžně aktualizují, jak řidiči zapisují. Klik na řádek otevře detail.</p>
         </div>
         <select onchange="prehledNastav('Mesic', this.value)" style="max-width:200px;">
-          ${posledni12Mesicu().map(m => `<option value="${m.value}" ${m.value === mesic ? 'selected' : ''}>${m.label}</option>`).join('')}
+          ${mesiceOptions(mesic)}
         </select>
       </div>
       <div style="display:flex; gap:8px; margin-bottom:12px; flex-wrap:wrap;">
@@ -936,6 +936,7 @@ function renderPrehledProvozu() {
 // Nejnovější záznam se ukazuje majiteli nahoře na hlavní stránce; volitelné `sekce` k němu přidá tlačítko „Vyzkoušet".
 // ==========================================================
 const UPDATES = [
+  { id: 49, datum: '2026-12-23', text: '🌓 Vzhled si přepneš dole v menu (světlý / tmavý). V nabídkách měsíců je nově i celý rok 2027.' },
   { id: 48, datum: '2026-12-23', sekce: 'historie', text: '🕘 Historie změn: vidíš, kdo, kdy a co upravil nebo smazal, i s původní hodnotou. Počítá se ode dneška.' },
   { id: 47, datum: '2026-12-23', sekce: 'kalkulace', text: '🧮 Kalkulace ceny: zadej odkud, kam a auto — appka spočítá kilometry, náklady a doporučenou cenu. Najdeš ji v menu pod Zakázkami.' },
   { id: 46, datum: '2026-12-17', sekce: 'volno', text: '🌴 Dovolená a nemoc: volno řidiče a zástup zapíšeš jednou za celé období a appka zástup sama dosadí do přehledu dne, kalendáře i uzávěrky; zástup to vidí v mobilu. A poslední novinku teď najdeš vždy tady nahoře. Vedoucí dopravy už vidí v „Malá doprava dnes" správné řidiče.' },
@@ -1851,7 +1852,7 @@ function renderBusinessKarta() {
         <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
           ${jeAktualni ? tlacitko('todate', 'Do dneška') + tlacitko('full', 'Celý měsíc') : ''}
           <select onchange="bizNastav('Mesic', this.value)" style="max-width:170px; padding:3px 8px; font-size:12.5px;">
-            ${posledni12Mesicu().map(m => `<option value="${m.value}" ${m.value === mesic ? 'selected' : ''}>${m.label}</option>`).join('')}
+            ${mesiceOptions(mesic)}
           </select>
         </div>
       </div>
@@ -2291,7 +2292,7 @@ function incidentSeznamVykresli() {
   misto.innerHTML = `
     <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px;">
       <select onchange="window._incFiltr.ridic = this.value; incidentSeznamVykresli()"><option value="">Všichni řidiči</option>${ridici.map(([id, jm]) => `<option value="${escH(id)}" ${f.ridic === id ? 'selected' : ''}>${escH(jm)}</option>`).join('')}</select>
-      <select onchange="window._incFiltr.mesic = this.value; incidentSeznamVykresli()"><option value="">Všechny měsíce</option>${posledni12Mesicu().map(m => `<option value="${m.value}" ${f.mesic === m.value ? 'selected' : ''}>${m.label}</option>`).join('')}</select>
+      <select onchange="window._incFiltr.mesic = this.value; incidentSeznamVykresli()"><option value="">Všechny měsíce</option>${mesiceOptions(f.mesic)}</select>
       <button class="btn btn-ghost btn-sm" onclick="exportIncidentyCSV()">📥 Export CSV</button>
     </div>
     <p class="csub" style="margin-bottom:10px;">Počet hlášení: ${list.length}${Object.keys(podleRidice).length ? ': ' + Object.entries(podleRidice).sort((a, b) => b[1] - a[1]).map(([jm, n]) => `${escH(jm)} (${n}×)`).join(', ') : ''}</p>
@@ -2551,7 +2552,7 @@ function renderJizdy() {
         </select>
         <select id="jizdyMesic">
           <option value="">Všechny měsíce</option>
-          ${posledni12Mesicu().map(m => `<option value="${m.value}">${m.label}</option>`).join('')}
+          ${mesiceOptions()}
         </select>
         <div class="spacer"></div>
         <button class="btn btn-ghost btn-sm" id="btnExportJizdy">📥 Export CSV</button>
@@ -3186,7 +3187,7 @@ function renderVelkaDoprava(typ) {
         <input type="text" id="velkaFilter" placeholder="Hledat (řidič, trasa, vozidlo...)">
         <select id="velkaMesic">
           <option value="">Všechny měsíce</option>
-          ${posledni12Mesicu().map(m => `<option value="${m.value}">${m.label}</option>`).join('')}
+          ${mesiceOptions()}
         </select>
         <div class="spacer"></div>
         <button class="btn btn-ghost btn-sm" id="btnExportVelka">📥 Export CSV</button>
@@ -3253,7 +3254,7 @@ function renderTankovani() {
       <div class="table-toolbar">
         <select id="tankMesic">
           <option value="">Všechny měsíce</option>
-          ${posledni12Mesicu().map(m => `<option value="${m.value}">${m.label}</option>`).join('')}
+          ${mesiceOptions()}
         </select>
         <div class="spacer"></div>
         <button class="btn btn-ghost btn-sm" id="btnExportTank">📥 Export CSV</button>
@@ -4594,12 +4595,13 @@ function renderUzaverkaKarta() {
       <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
         <h3 style="margin-bottom:0;">📦 Měsíční uzávěrka — ${u.nazev}</h3>
         <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
-          <select onchange="uzaverkaNastav(this.value)" style="max-width:180px;">${posledni12Mesicu().map(m => `<option value="${m.value}" ${m.value === u.mesic ? 'selected' : ''}>${m.label}</option>`).join('')}</select>
+          <select onchange="uzaverkaNastav(this.value)" style="max-width:180px;">${mesiceOptions(u.mesic)}</select>
           <button class="btn btn-primary btn-sm" onclick="tiskUzaverky()">🖨️ Tisk / PDF</button>
           <button class="btn btn-ghost btn-sm" onclick="exportUzaverkyCSV()">📥 CSV</button>
         </div>
       </div>
       <p class="csub">Podklad pro odměny řidičů a pro fakturaci. Čísla vycházejí z toho, co je v systému zapsané — před výplatou je zkontroluj.</p>
+      ${u.mesic > toISO(new Date()).slice(0, 7) ? '<p class="csub" style="color:var(--amber);"><b>Tenhle měsíc ještě nezačal</b> — částky jsou jen plán podle nastavených tras, k fakturaci zatím nic není.</p>' : ''}
       <div class="metrics" style="margin-bottom:12px;">
         ${u.fakturace.filter(f => f[1] > 0).map(f => `<div class="metric"><div class="m-label">${f[0]}</div><div class="m-value">${kc(f[1])}</div><div class="m-delta neutral">k fakturaci / příjem</div></div>`).join('')}
         <div class="metric"><div class="m-label">Zisk za měsíc</div><div class="m-value" style="color:${u.b.zisk >= 0 ? 'var(--green)' : 'var(--red)'};">${kc(u.b.zisk)}</div><div class="m-delta neutral">příjmy ${kc(u.b.prijmy)} − náklady ${kc(u.b.naklady)}</div></div>
@@ -5459,14 +5461,13 @@ window.openExportObjizdekModal = function() {
   const stare = document.getElementById('exportObjizdekModal'); if (stare) stare.remove();
   const { year, month } = malaDopravaAktualniMesic();
   const vychozi = `${year}-${String(month + 1).padStart(2, '0')}`;
-  const mesice = posledni12Mesicu();
-  if (!mesice.some(m => m.value === vychozi)) mesice.unshift({ value: vychozi, label: vychozi });
+  const mimo = nabidkaMesicu().some(m => m.value === vychozi) ? '' : `<option value="${vychozi}" selected>${vychozi}</option>`;
   document.body.insertAdjacentHTML('beforeend', `
     <div class="modal-overlay open" id="exportObjizdekModal"><div class="modal" style="max-width:420px;">
       <h2>📥 Export objížděk</h2>
       <p class="modal-sub">Objížďky tras malé dopravy PNS za zvolený měsíc — jako tabulka (CSV) nebo přehledný PDF výkaz.</p>
       <div class="form-row"><label>Měsíc</label>
-        <select id="exportObjizdekMesic">${mesice.map(m => `<option value="${m.value}" ${m.value === vychozi ? 'selected' : ''}>${m.label}</option>`).join('')}</select>
+        <select id="exportObjizdekMesic">${mimo}${mesiceOptions(vychozi)}</select>
       </div>
       <p id="exportObjizdekInfo" style="font-size:12.5px; color:var(--muted);"></p>
       <p style="font-size:11.5px; color:var(--dim);">PDF: v okně tisku zvol „Uložit jako PDF".</p>
@@ -5589,7 +5590,7 @@ function renderVozidlaZiskovost() {
         <div style="display:flex; gap:8px; align-items:center;">
           <select onchange="setVozMesic(this.value)" style="max-width:200px;">
             <option value="" ${mesic === '' ? 'selected' : ''}>Celé období</option>
-            ${posledni12Mesicu().map(m => `<option value="${m.value}" ${m.value === mesic ? 'selected' : ''}>${m.label}</option>`).join('')}
+            ${mesiceOptions(mesic)}
           </select>
           <button class="btn btn-ghost btn-sm" onclick="exportVozidlaZiskovostCSV()">📥 CSV</button>
         </div>
@@ -5760,15 +5761,24 @@ function stazeniVarovani(popis, posledniIso, intervalDny) {
   if (d === 0) return { text: `${popis} — dnes`, level: 'err', dny: d };
   return { text: `${popis} — za ${d} ${czechDny(d)}`, level: d<=3?'err':'warn', dny: d };
 }
-function posledni12Mesicu() {
+// Měsíce do rozbalovacích nabídek: posledních 12 a k tomu celý rok 2027 (v prosinci vždy i celý další rok)
+function nabidkaMesicu() {
   const mesice = ['Leden','Únor','Březen','Duben','Květen','Červen','Červenec','Srpen','Září','Říjen','Listopad','Prosinec'];
-  const now = new Date(); const result = [];
-  for (let i = 11; i >= 0; i--) {
-    const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+  const now = new Date(), rok = now.getFullYear();
+  const od = new Date(rok, now.getMonth() - 11, 1);
+  const konec = new Date(Math.max(2027, now.getMonth() === 11 ? rok + 1 : rok), 11, 1);
+  const result = [];
+  for (let d = od; d <= konec; d = new Date(d.getFullYear(), d.getMonth() + 1, 1)) {
     const val = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`;
-    result.push({ value: val, label: `${mesice[d.getMonth()]} ${d.getFullYear()}` });
+    result.push({ value: val, rok: d.getFullYear(), label: `${mesice[d.getMonth()]} ${d.getFullYear()}` });
   }
   return result;
+}
+// skupiny po rocích (nejnovější rok nahoře), uvnitř od ledna
+function mesiceOptions(vybrany) {
+  const vse = nabidkaMesicu();
+  return [...new Set(vse.map(m => m.rok))].reverse().map(r => `<optgroup label="Rok ${r}">${
+    vse.filter(m => m.rok === r).map(m => `<option value="${m.value}" ${m.value === vybrany ? 'selected' : ''}>${m.label}</option>`).join('')}</optgroup>`).join('');
 }
 function openModal(id) { const m = document.getElementById(id); if(m) m.classList.add('open'); }
 function closeModal(id) { const m = document.getElementById(id); if(m) m.classList.remove('open'); }
