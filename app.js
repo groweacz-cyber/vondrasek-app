@@ -936,6 +936,7 @@ function renderPrehledProvozu() {
 // Nejnovější záznam se ukazuje majiteli nahoře na hlavní stránce; volitelné `sekce` k němu přidá tlačítko „Vyzkoušet".
 // ==========================================================
 const UPDATES = [
+  { id: 50, datum: '2026-12-23', text: '📅 V nabídkách měsíců je předvybraný aktuální měsíc. Starší najdeš v nabídce (u seznamů i „Všechny měsíce“).' },
   { id: 49, datum: '2026-12-23', text: '🌓 Vzhled si přepneš dole v menu (světlý / tmavý). V nabídkách měsíců je nově i celý rok 2027.' },
   { id: 48, datum: '2026-12-23', sekce: 'historie', text: '🕘 Historie změn: vidíš, kdo, kdy a co upravil nebo smazal, i s původní hodnotou. Počítá se ode dneška.' },
   { id: 47, datum: '2026-12-23', sekce: 'kalkulace', text: '🧮 Kalkulace ceny: zadej odkud, kam a auto — appka spočítá kilometry, náklady a doporučenou cenu. Najdeš ji v menu pod Zakázkami.' },
@@ -2282,7 +2283,7 @@ window.openIncidentModal = function() {
   });
 };
 
-window._incFiltr = window._incFiltr || { ridic: '', mesic: '' };
+window._incFiltr = window._incFiltr || { ridic: '', mesic: new Date().toLocaleDateString('sv-SE').slice(0, 7) };
 function incidentSeznamVykresli() {
   const f = window._incFiltr, misto = document.getElementById('incidentSeznamObsah'); if (!misto) return;
   const list = state.incidenty.filter(i => (!f.ridic || String(i.driverId) === f.ridic) && (!f.mesic || String(i.datum).startsWith(f.mesic)));
@@ -2552,7 +2553,7 @@ function renderJizdy() {
         </select>
         <select id="jizdyMesic">
           <option value="">Všechny měsíce</option>
-          ${mesiceOptions()}
+          ${mesiceOptions(aktualniMesic())}
         </select>
         <div class="spacer"></div>
         <button class="btn btn-ghost btn-sm" id="btnExportJizdy">📥 Export CSV</button>
@@ -2622,6 +2623,7 @@ function bindJizdy() {
   bindJizdyMesice();
   document.getElementById('jizdyFilter').addEventListener('input', applyFilter);
   document.getElementById('jizdyMesic').addEventListener('change', applyFilter);
+  applyFilter();
 
   bindJizdaForm('jizdy');
   if (isOwner) wireFinanceModal();
@@ -3187,7 +3189,7 @@ function renderVelkaDoprava(typ) {
         <input type="text" id="velkaFilter" placeholder="Hledat (řidič, trasa, vozidlo...)">
         <select id="velkaMesic">
           <option value="">Všechny měsíce</option>
-          ${mesiceOptions()}
+          ${mesiceOptions(aktualniMesic())}
         </select>
         <div class="spacer"></div>
         <button class="btn btn-ghost btn-sm" id="btnExportVelka">📥 Export CSV</button>
@@ -3219,6 +3221,7 @@ function bindVelkaDoprava(typ) {
   }
   document.getElementById('velkaFilter').addEventListener('input', applyFilter);
   document.getElementById('velkaMesic').addEventListener('change', applyFilter);
+  applyFilter();
 
   bindJizdaForm(sekce);
   if (isOwner) wireFinanceModal();
@@ -3254,7 +3257,7 @@ function renderTankovani() {
       <div class="table-toolbar">
         <select id="tankMesic">
           <option value="">Všechny měsíce</option>
-          ${mesiceOptions()}
+          ${mesiceOptions(aktualniMesic())}
         </select>
         <div class="spacer"></div>
         <button class="btn btn-ghost btn-sm" id="btnExportTank">📥 Export CSV</button>
@@ -3470,6 +3473,7 @@ function bindTankovani() {
     const list = m ? state.tankovani.filter(t => t.datum.startsWith(m)) : state.tankovani;
     document.getElementById('tankBody').innerHTML = renderTankRows(list);
   });
+  document.getElementById('tankMesic').dispatchEvent(new Event('change'));
   document.getElementById('btnExportTank').addEventListener('click', exportTankovaniCSV);
 }
 
@@ -4550,9 +4554,7 @@ function bindEon(ctx) {
 // Tiskový výkaz Eonu za měsíc (majitel ho uloží do PDF v tiskovém dialogu prohlížeče)
 // 📦 Měsíční uzávěrka (jen majitel): za zvolený měsíc podklad pro odměny řidičů a pro fakturaci, tisk / PDF a CSV
 function uzaverkaMesic() {
-  if (window._uzaverkaMesic) return window._uzaverkaMesic;
-  const d = new Date();
-  return toISO(new Date(d.getFullYear(), d.getMonth() - 1, 1)).slice(0, 7);   // výchozí = minulý měsíc
+  return window._uzaverkaMesic || aktualniMesic();
 }
 function uzaverkaData(mesic) {
   const [y, m] = mesic.split('-').map(Number), dnes = toISO(new Date());
@@ -4602,6 +4604,7 @@ function renderUzaverkaKarta() {
       </div>
       <p class="csub">Podklad pro odměny řidičů a pro fakturaci. Čísla vycházejí z toho, co je v systému zapsané — před výplatou je zkontroluj.</p>
       ${u.mesic > toISO(new Date()).slice(0, 7) ? '<p class="csub" style="color:var(--amber);"><b>Tenhle měsíc ještě nezačal</b> — částky jsou jen plán podle nastavených tras, k fakturaci zatím nic není.</p>' : ''}
+      ${u.mesic === aktualniMesic() ? '<p class="csub" style="color:var(--amber);"><b>Měsíc ještě běží</b> — částky k fakturaci jsou plán za celý měsíc, tabulka řidičů je do dneška. Pro fakturaci uplynulého měsíce ho vyber v nabídce.</p>' : ''}
       <div class="metrics" style="margin-bottom:12px;">
         ${u.fakturace.filter(f => f[1] > 0).map(f => `<div class="metric"><div class="m-label">${f[0]}</div><div class="m-value">${kc(f[1])}</div><div class="m-delta neutral">k fakturaci / příjem</div></div>`).join('')}
         <div class="metric"><div class="m-label">Zisk za měsíc</div><div class="m-value" style="color:${u.b.zisk >= 0 ? 'var(--green)' : 'var(--red)'};">${kc(u.b.zisk)}</div><div class="m-delta neutral">příjmy ${kc(u.b.prijmy)} − náklady ${kc(u.b.naklady)}</div></div>
@@ -5459,8 +5462,7 @@ window.tiskObjizdky = function(mesic) {
 
 window.openExportObjizdekModal = function() {
   const stare = document.getElementById('exportObjizdekModal'); if (stare) stare.remove();
-  const { year, month } = malaDopravaAktualniMesic();
-  const vychozi = `${year}-${String(month + 1).padStart(2, '0')}`;
+  const vychozi = aktualniMesic();
   const mimo = nabidkaMesicu().some(m => m.value === vychozi) ? '' : `<option value="${vychozi}" selected>${vychozi}</option>`;
   document.body.insertAdjacentHTML('beforeend', `
     <div class="modal-overlay open" id="exportObjizdekModal"><div class="modal" style="max-width:420px;">
@@ -5774,6 +5776,8 @@ function nabidkaMesicu() {
   }
   return result;
 }
+// ve všech nabídkách je předvybraný aktuální měsíc
+function aktualniMesic() { return toISO(new Date()).slice(0, 7); }
 // skupiny po rocích (nejnovější rok nahoře), uvnitř od ledna
 function mesiceOptions(vybrany) {
   const vse = nabidkaMesicu();
