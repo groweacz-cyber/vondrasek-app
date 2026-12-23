@@ -705,3 +705,15 @@ button.badge { border: 1px solid currentColor; cursor: pointer; }
   .cal-grid { grid-template-columns: repeat(7, minmax(0, 1fr)); }
 }
 @media print { .card-panel, .table-wrap { overflow: visible !important; } }
+
+/* grafy nad měsíční uzávěrkou */
+:root { --graf1: #338ced; --graf2: #e76624; --graf3: #00a888; --graf4: #d28e05; }
+.grafy { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
+.grafy h4 { font-size: 13px; margin-bottom: 10px; }
+.grafy svg { display: block; width: 100%; height: auto; }
+.graf-kolac { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
+.graf-kolac svg { flex: 0 1 180px; min-width: 140px; }
+.graf-legenda { flex: 1 1 150px; display: flex; flex-direction: column; gap: 8px; font-size: 12.5px; line-height: 1.4; }
+.graf-tecka { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; }
+@media (max-width: 900px) { .grafy { grid-template-columns: minmax(0, 1fr); } }
+@media print { .grafy svg, .graf-tecka { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }

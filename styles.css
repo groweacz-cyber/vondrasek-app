@@ -739,3 +739,15 @@ button.badge:active { background: var(--card-hover); }
   .card-panel, .table-wrap { overflow: visible !important; }
   .data-table tbody tr:hover { background: none !important; outline: none !important; }
 }
+
+/* grafy nad měsíční uzávěrkou */
+:root { --graf1: #257de0; --graf2: #f47230; --graf3: #00b894; --graf4: #f2a600; }
+.grafy { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
+.grafy h4 { font-size: 13px; margin-bottom: 10px; }
+.grafy svg { display: block; width: 100%; height: auto; }
+.graf-kolac { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
+.graf-kolac svg { flex: 0 1 180px; min-width: 140px; }
+.graf-legenda { flex: 1 1 150px; display: flex; flex-direction: column; gap: 8px; font-size: 12.5px; line-height: 1.4; }
+.graf-tecka { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; }
+@media (max-width: 900px) { .grafy { grid-template-columns: minmax(0, 1fr); } }
+@media print { .grafy svg, .graf-tecka { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }

@@ -936,6 +936,7 @@ function renderPrehledProvozu() {
 // Nejnovější záznam se ukazuje majiteli nahoře na hlavní stránce; volitelné `sekce` k němu přidá tlačítko „Vyzkoušet".
 // ==========================================================
 const UPDATES = [
+  { id: 51, datum: '2026-12-23', text: '📊 Nad měsíční uzávěrkou jsou grafy: z čeho jsou příjmy (koláč) a kolik vyšlo na kterého řidiče (sloupce).' },
   { id: 50, datum: '2026-12-23', text: '📅 V nabídkách měsíců je předvybraný aktuální měsíc. Starší najdeš v nabídce (u seznamů i „Všechny měsíce“).' },
   { id: 49, datum: '2026-12-23', text: '🌓 Vzhled si přepneš dole v menu (světlý / tmavý). V nabídkách měsíců je nově i celý rok 2027.' },
   { id: 48, datum: '2026-12-23', sekce: 'historie', text: '🕘 Historie změn: vidíš, kdo, kdy a co upravil nebo smazal, i s původní hodnotou. Počítá se ode dneška.' },
@@ -4590,10 +4591,62 @@ function uzaverkaTabulka(u) {
     ${u.ridici.map(x => `<tr><td><b>${escH(x.jmeno)}</b></td><td style="font-size:12.5px;">${x.trasy.join(', ') || '—'}</td><td style="text-align:right"><b>${x.prijem ? kcFmt(Math.round(x.prijem)) : '—'}</b></td><td style="text-align:right">${x.pns || '—'}</td><td style="text-align:right">${x.eon || '—'}</td><td style="text-align:right">${x.velka || '—'}</td><td style="text-align:right">${x.km ? Math.round(x.km).toLocaleString('cs-CZ') : '—'}</td><td style="text-align:right"><b>${x.odmena ? kcFmt(Math.round(x.odmena)) : '—'}</b></td><td style="text-align:right">${x.mzda ? kcFmt(x.mzda) : '—'}</td><td style="text-align:right; white-space:nowrap;">${volnoBunka(x.volno)}</td><td style="text-align:right">${x.hlaseni || '—'}</td></tr>`).join('') || '<tr><td colspan="11">Za tento měsíc zatím nic.</td></tr>'}
     <tr style="font-weight:700;"><td>CELKEM</td><td></td><td style="text-align:right">${kcFmt(Math.round(u.ridici.reduce((s, x) => s + x.prijem, 0)))}</td><td></td><td></td><td></td><td></td><td style="text-align:right">${kcFmt(Math.round(u.odmeny))}</td><td></td><td></td><td></td></tr></tbody></table>`;
 }
+// Grafy nad uzávěrkou: vlevo koláč (z čeho jsou příjmy), vpravo sloupce (příjem po řidičích).
+// Barva patří zdroji příjmu, ne pořadí — když některý v měsíci chybí, ostatní barvu nemění.
+function svgKolac(dily) {   // dily = [{ nazev, barva, hodnota }]
+  const celkem = dily.reduce((s, d) => s + d.hodnota, 0), r = 90, c = 100;
+  const bod = (podil) => `${(c + r * Math.sin(2 * Math.PI * podil)).toFixed(2)} ${(c - r * Math.cos(2 * Math.PI * podil)).toFixed(2)}`;
+  let od = 0;
+  const vysece = dily.filter(d => d.hodnota > 0).map(d => {
+    const podil = d.hodnota / celkem, zac = od; od += podil;
+    const popis = `<title>${escH(d.nazev)}: ${kcFmt(Math.round(d.hodnota))} (${Math.round(podil * 100)} %)</title>`;
+    if (podil > 0.999) return `<circle cx="${c}" cy="${c}" r="${r}" style="fill:${d.barva};">${popis}</circle>`;
+    return `<path d="M${c} ${c}L${bod(zac)}A${r} ${r} 0 ${podil > 0.5 ? 1 : 0} 1 ${bod(od)}Z" style="fill:${d.barva}; stroke:var(--panel); stroke-width:2;">${popis}</path>`;
+  }).join('');
+  return `<svg viewBox="0 0 200 200" role="img" aria-label="Koláčový graf příjmů podle zdroje">${vysece}</svg>`;
+}
+function svgPrijemRidicu(radky) {   // radky = [{ jmeno, prijem }]
+  const w = 360, h = 230, lev = 6, hor = 18, dol = 58, n = radky.length;
+  const max = Math.max(...radky.map(x => x.prijem)), krok = (w - lev * 2) / n, sirka = Math.min(30, krok - 4), zaklad = h - dol;
+  const kratce = (v) => v >= 1000 ? Math.round(v / 1000).toLocaleString('cs-CZ') + (n > 8 ? '' : ' tis.') : String(Math.round(v));
+  const sloupce = radky.map((x, i) => {
+    const stred = lev + i * krok + krok / 2, vyska = Math.max(2, x.prijem / max * (zaklad - hor)), y = zaklad - vyska, rx = Math.min(4, sirka / 2, vyska);
+    const casti = String(x.jmeno).trim().split(/\s+/), jmeno = casti.length > 1 ? `${casti[0][0]}. ${casti.slice(1).join(' ')}` : casti[0];
+    return `<path d="M${stred - sirka / 2} ${zaklad}V${y + rx}q0 ${-rx} ${rx} ${-rx}h${sirka - 2 * rx}q${rx} 0 ${rx} ${rx}V${zaklad}Z" style="fill:var(--graf1);"><title>${escH(x.jmeno)}: ${kcFmt(Math.round(x.prijem))}</title></path>
+      <text x="${stred}" y="${y - 4}" text-anchor="middle" font-size="9.5" style="fill:var(--white);">${kratce(x.prijem)}</text>
+      <text transform="translate(${stred + 3} ${zaklad + 10}) rotate(-40)" text-anchor="end" font-size="9.5" style="fill:var(--muted);">${escH(jmeno)}</text>`;
+  }).join('');
+  return `<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="Sloupcový graf příjmů po řidičích"><line x1="${lev}" x2="${w - lev}" y1="${zaklad}" y2="${zaklad}" style="stroke:var(--border-c);"/>${sloupce}</svg>`;
+}
+function renderUzaverkaGrafy(u) {
+  const barvy = ['var(--graf1)', 'var(--graf2)', 'var(--graf3)', 'var(--graf4)'];
+  const dily = u.fakturace.map(([nazev, hodnota], i) => ({ nazev, hodnota, barva: barvy[i] }));
+  const celkem = dily.reduce((s, d) => s + d.hodnota, 0);
+  const ridici = u.ridici.filter(x => x.prijem > 0).sort((a, b) => b.prijem - a.prijem);
+  const bezi = u.mesic === aktualniMesic(), plan = u.mesic >= aktualniMesic();
+  const nic = (text) => `<div class="empty-state"><div class="empty-ic">📊</div>${text}</div>`;
+  const legenda = dily.filter(d => d.hodnota > 0).map(d => `<div><span class="graf-tecka" style="background:${d.barva};"></span>${d.nazev}<br><b>${kcFmt(Math.round(d.hodnota))}</b> <span style="color:var(--muted);">· ${Math.round(d.hodnota / celkem * 100)} %</span></div>`).join('');
+  return `
+    <div class="card-panel" style="margin-bottom:20px;">
+      <h3>📊 Grafy — ${u.nazev}</h3>
+      <p class="csub">Měsíc přepneš v uzávěrce hned pod grafy.</p>
+      <div class="grafy">
+        <div>
+          <h4>Z čeho jsou příjmy${plan ? ' (plán za celý měsíc)' : ''}</h4>
+          ${celkem > 0 ? `<div class="graf-kolac">${svgKolac(dily)}<div class="graf-legenda">${legenda}</div></div>` : nic('Za tento měsíc žádné příjmy.')}
+        </div>
+        <div>
+          <h4>Příjem po řidičích${bezi ? ' (do dneška)' : ''}</h4>
+          ${ridici.length ? svgPrijemRidicu(ridici) : nic('Zatím tu není nic zapsáno.')}
+        </div>
+      </div>
+    </div>`;
+}
+
 function renderUzaverkaKarta() {
   const u = uzaverkaData(uzaverkaMesic()), kc = (n) => kcFmt(Math.round(n));
-  return `
-    <div class="card-panel" style="margin-bottom:20px;" id="uzaverkaKarta">
+  return `<div id="uzaverkaKarta">${renderUzaverkaGrafy(u)}
+    <div class="card-panel" style="margin-bottom:20px;">
       <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
         <h3 style="margin-bottom:0;">📦 Měsíční uzávěrka — ${u.nazev}</h3>
         <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
@@ -4618,7 +4671,7 @@ function renderUzaverkaKarta() {
         <button class="btn btn-ghost btn-sm" onclick="tiskEonMesic(${u.y}, ${u.m - 1})">🚐 Výkaz Eon pro plátce</button>
         <button class="btn btn-ghost btn-sm" onclick="openExportObjizdekModal()">🛣️ Export objížděk${u.objizdky ? ` (${kc(u.objizdky)})` : ''}</button>
       </div>
-    </div>`;
+    </div></div>`;
 }
 window.uzaverkaNastav = function (m) {
   window._uzaverkaMesic = m;
